@@ -1,85 +1,123 @@
 <!doctype html>
 <html lang="id">
+
 <head>
     <meta charset="utf-8">
-    <title>Faktur - {{ data_get($snapshot, 'stage.invoice_number', data_get($snapshot, 'document_number', '-')) }}</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 10pt; line-height: 1.5; }
-        h1 { text-align: center; }
-        table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-        th, td { border: 1px solid #444; padding: 6px; text-align: left; }
-        .number { text-align: right; }
-        .total { font-weight: bold; }
-    </style>
+    <title>Faktur - {{ data_get($snapshot, 'stage.invoice_number', data_get($snapshot, 'document_number', '-')) }}
+    </title>
+    @include('documents.partials.base-style')
 </head>
+
 <body>
-    @include('documents.partials.letterhead')
-    <h1>FAKTUR / INVOICE</h1>
-    <p>
-        Nomor: {{ data_get($snapshot, 'stage.invoice_number', data_get($snapshot, 'document_number', '-')) }}<br>
-        Tanggal: {{ data_get($snapshot, 'stage.invoice_date', data_get($snapshot, 'document_date_numeric', '-')) }}
-    </p>
-    <p>
-        <strong>Ditagihkan kepada:</strong><br>
-        {{ data_get($snapshot, 'school.name', '-') }}<br>
-        {{ data_get($snapshot, 'school.address', '-') }}
-        @if (data_get($snapshot, 'school.postal_code'))
-            , {{ data_get($snapshot, 'school.postal_code') }}
-        @endif
-        <br>
-        Telepon: {{ data_get($snapshot, 'school.phone', '-') }}<br>
-        Email: {{ data_get($snapshot, 'school.email', '-') }}
-    </p>
-    <p>
-        Uraian pekerjaan: {{ data_get($snapshot, 'transaction.package_category', '-') }}<br>
-        Tahun anggaran: {{ data_get($snapshot, 'transaction.budget_year', '-') }} ·
-        Sumber dana: {{ data_get($snapshot, 'transaction.funding_source', '-') }}
-    </p>
-    <table>
+    @php
+        $rp = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+        $headmaster = data_get($snapshot, 'school.officials.headmaster', []);
+        $totalWords = data_get($snapshot, 'stage.total_amount_in_words');
+    @endphp
+    @include('documents.partials.letterhead', ['identity' => true])
+
+    <div class="doc-title">Faktur</div>
+
+    <table class="kv" style="margin-top: 10px;">
+        <tr>
+            <td style="width: 55%;" rowspan="3">
+                Kepada Yth.<br>
+                {{ data_get($snapshot, 'school.name', '-') }}<br>
+                {{ data_get($snapshot, 'school.address', '-') }}@if (data_get($snapshot, 'school.postal_code'))
+                    , {{ data_get($snapshot, 'school.postal_code') }}
+                @endif
+            </td>
+            <td style="width: 15%;">No. Faktur</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'stage.invoice_number', data_get($snapshot, 'document_number', '-')) }}</td>
+        </tr>
+        <tr>
+            <td>Tanggal</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'stage.invoice_date', data_get($snapshot, 'document_date_numeric', '-')) }}</td>
+        </tr>
+        <tr>
+            <td colspan="3"></td>
+        </tr>
+    </table>
+
+    <table class="grid">
         <thead>
             <tr>
-                <th>No.</th><th>Barang/Jasa</th><th>Spesifikasi</th><th>Satuan</th><th>Jumlah</th><th>Harga Satuan</th><th>Jumlah Harga</th>
+                <th style="width: 6%;">No</th>
+                <th>Nama Produk</th>
+                <th style="width: 11%;">Satuan</th>
+                <th style="width: 11%;">Jumlah (QTY)</th>
+                <th style="width: 17%;">Harga Satuan</th>
+                <th style="width: 19%;">Total Harga</th>
             </tr>
         </thead>
         <tbody>
             @foreach (data_get($snapshot, 'transaction.items', []) as $index => $item)
                 <tr>
-                    <td>{{ $index + 1 }}</td>
-                    <td>{{ data_get($item, 'item_name', '-') }}</td>
-                    <td>{{ data_get($item, 'specification', '-') }}</td>
-                    <td>{{ data_get($item, 'unit', '-') }}</td>
-                    <td>{{ data_get($item, 'quantity', 0) }}</td>
-                    <td class="number">Rp {{ number_format((float) data_get($item, 'negotiated_price', data_get($item, 'official_price', 0)), 0, ',', '.') }}</td>
-                    <td class="number">Rp {{ number_format((float) data_get($item, 'negotiated_amount', data_get($item, 'amount', 0)), 0, ',', '.') }}</td>
+                    <td class="c">{{ $index + 1 }}</td>
+                    <td>
+                        {{ data_get($item, 'item_name', '-') }}
+                        @if (data_get($item, 'specification'))
+                            <br><span class="spec">{{ data_get($item, 'specification') }}</span>
+                        @endif
+                    </td>
+                    <td class="c">{{ data_get($item, 'unit', '-') }}</td>
+                    <td class="c">{{ data_get($item, 'quantity', 0) }}</td>
+                    <td class="num">
+                        {{ $rp(data_get($item, 'negotiated_price', data_get($item, 'official_price', 0))) }}</td>
+                    <td class="num">{{ $rp(data_get($item, 'negotiated_amount', data_get($item, 'amount', 0))) }}
+                    </td>
                 </tr>
             @endforeach
-        </tbody>
-    </table>
-    <table>
-        <tbody>
             <tr>
-                <td colspan="6" class="number">Subtotal</td>
-                <td class="number">Rp {{ number_format((float) data_get($snapshot, 'stage.subtotal', data_get($snapshot, 'transaction.subtotal', 0)), 0, ',', '.') }}</td>
+                <td colspan="5" class="sum-label">Jumlah Harga Jual</td>
+                <td class="sum-value">
+                    {{ $rp(data_get($snapshot, 'stage.subtotal', data_get($snapshot, 'transaction.subtotal', 0))) }}
+                </td>
             </tr>
             @foreach (['ppn' => 'PPN', 'pph_22' => 'PPh 22', 'pph_23' => 'PPh 23'] as $taxKey => $taxLabel)
                 <tr>
-                    <td colspan="6" class="number">
-                        {{ $taxLabel }}
-                        @if (data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.rate") !== null)
-                            ({{ data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.rate") }}%)
+                    <td colspan="5" class="sum-label">
+                        {{ $taxLabel }}@if (data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.rate") !== null)
+                            {{ data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.rate") }}%
                         @endif
                     </td>
-                    <td class="number">Rp {{ number_format((float) data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.amount", 0), 0, ',', '.') }}</td>
+                    <td class="sum-value">
+                        {{ $rp(data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.amount", 0)) }}</td>
                 </tr>
             @endforeach
-            <tr class="total">
-                <td colspan="6" class="number">Total Tagihan</td>
-                <td class="number">Rp {{ number_format((float) data_get($snapshot, 'stage.total_amount', data_get($snapshot, 'transaction.grand_total', 0)), 0, ',', '.') }}</td>
+            <tr>
+                <td colspan="5" class="sum-label">Jumlah Harga Setelah Pajak</td>
+                <td class="sum-value">
+                    {{ $rp(data_get($snapshot, 'stage.total_amount', data_get($snapshot, 'transaction.grand_total', 0))) }}
+                </td>
             </tr>
+            @if ($totalWords)
+                <tr>
+                    <td colspan="6" class="c bold italic">{{ $totalWords }}</td>
+                </tr>
+            @endif
         </tbody>
     </table>
-    @if (! data_get($snapshot, 'transaction.tax_breakdown.validated', false))
-        <p>Konfigurasi pajak belum tervalidasi; rincian pajak di atas perlu diperiksa sebelum faktur digunakan.</p>
+    @if (!data_get($snapshot, 'transaction.tax_breakdown.validated', false))
+        <p class="note">Konfigurasi pajak belum tervalidasi; rincian pajak di atas perlu diperiksa sebelum faktur
+            digunakan.</p>
     @endif
+
+    @include('documents.partials.signature-block', [
+        'placeDate' => '',
+        'left' => [
+            'title' => 'Mengetahui, Kepala Sekolah',
+            'name' => data_get($headmaster, 'name', ''),
+            'subtitle' => data_get($headmaster, 'nip') ? 'NIP. ' . data_get($headmaster, 'nip') : null,
+        ],
+        'right' => [
+            'title' => 'Hormat Kami, ' . data_get($snapshot, 'subsidiary.name', '-'),
+            'name' => data_get($snapshot, 'subsidiary.director_name', ''),
+            'subtitle' => data_get($snapshot, 'subsidiary.director_title', 'Direktur'),
+        ],
+    ])
 </body>
+
 </html>

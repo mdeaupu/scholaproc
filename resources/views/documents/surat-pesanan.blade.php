@@ -4,187 +4,177 @@
 <head>
     <meta charset="utf-8">
     <title>Surat Pesanan - {{ data_get($snapshot, 'document_number', '-') }}</title>
-    <style>
-        body {
-            font-family: DejaVu Sans, sans-serif;
-            font-size: 10pt;
-            line-height: 1.5;
-        }
-
-        h1,
-        .center {
-            text-align: center;
-        }
-
-        table {
-            border-collapse: collapse;
-            width: 100%;
-            margin-top: 16px;
-        }
-
-        th,
-        td {
-            border: 1px solid #444;
-            padding: 6px;
-            text-align: left;
-        }
-
-        .number {
-            text-align: right;
-        }
-
-        .signatures {
-            margin-top: 48px;
-        }
-
-        .signatures td {
-            border: 0;
-            text-align: center;
-            width: 50%;
-        }
-    </style>
+    @include('documents.partials.base-style')
 </head>
 
 <body>
+    @php
+        $rp = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+        $headmaster = data_get($snapshot, 'school.officials.headmaster', []);
+        $dueDay = data_get($snapshot, 'transaction.end_date_day');
+    @endphp
     @include('documents.partials.letterhead')
-    <h1>SURAT PESANAN (SP)</h1>
-    <p class="center">
-        Nomor: {{ data_get($snapshot, 'document_number', '-') }}<br>
-        Tanggal: {{ data_get($snapshot, 'document_date_numeric', '-') }}
-    </p>
-    <p>
-        Sub pekerjaan: <strong>{{ data_get($snapshot, 'transaction.package_category', '-') }}</strong><br>
-        Tahun anggaran: {{ data_get($snapshot, 'transaction.budget_year', '-') }}<br>
-        Sumber dana: {{ data_get($snapshot, 'transaction.funding_source', '-') }}<br>
-        Sekolah: {{ data_get($snapshot, 'school.name', '-') }}
-    </p>
 
-    <p>Yang bertanda tangan di bawah ini:</p>
-    <table>
-        <tbody>
-            <tr>
-                <th colspan="2">PIHAK PERTAMA — Sekolah</th>
-                <th colspan="2">PIHAK KEDUA — Penyedia</th>
-            </tr>
-            <tr>
-                <td>Nama</td>
-                <td>{{ data_get($snapshot, 'school.officials.headmaster.name', '-') }}</td>
-                <td>Nama</td>
-                <td>{{ data_get($snapshot, 'subsidiary.director_name', '-') }}</td>
-            </tr>
-            <tr>
-                <td>Jabatan</td>
-                <td>{{ data_get($snapshot, 'school.officials.headmaster.title', 'Kepala Sekolah') }}</td>
-                <td>Jabatan</td>
-                <td>Direktur {{ data_get($snapshot, 'subsidiary.name', '-') }}</td>
-            </tr>
-            <tr>
-                <td>NIP</td>
-                <td>{{ data_get($snapshot, 'school.officials.headmaster.nip', '-') }}</td>
-                <td>NPWP</td>
-                <td>{{ data_get($snapshot, 'subsidiary.npwp', '-') }}</td>
-            </tr>
-            <tr>
-                <td>Alamat</td>
-                <td>{{ data_get($snapshot, 'school.address', '-') }}</td>
-                <td>Alamat</td>
-                <td>{{ data_get($snapshot, 'subsidiary.address', '-') }}</td>
-            </tr>
-            <tr>
-                <td>Kontak</td>
-                <td>{{ data_get($snapshot, 'school.phone', '-') }} · {{ data_get($snapshot, 'school.email', '-') }}
-                </td>
-                <td>Kontak</td>
-                <td>{{ data_get($snapshot, 'subsidiary.phone', '-') }} ·
-                    {{ data_get($snapshot, 'subsidiary.email', '-') }}</td>
-            </tr>
-        </tbody>
+    <div class="doc-title large">Surat Pesanan (SP)</div>
+    <div class="doc-subtitle">
+        {{ data_get($snapshot, 'document_number', '-') }}<br>
+        Tanggal {{ data_get($snapshot, 'document_date_numeric', '-') }}
+    </div>
+
+    <p class="center" style="margin-bottom: 0;"><strong>Sub Pekerjaan :</strong></p>
+    <p class="center" style="margin-bottom: 0;">{{ data_get($snapshot, 'transaction.package_category', '-') }}</p>
+    <p class="center">Pada {{ data_get($snapshot, 'school.name', '-') }}</p>
+
+    <p>Yang bertanda tangan di bawah ini :</p>
+
+    <table class="kv">
+        <tr>
+            <td class="no">1.</td>
+            <td class="k" style="width: 22%;">Nama</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($headmaster, 'name', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="k">Jabatan</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($headmaster, 'title', 'Kepala Sekolah') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="k">Alamat</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'school.address', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td colspan="3">Yang selanjutnya disebut <strong>PIHAK KE 1</strong></td>
+        </tr>
     </table>
 
-    <p>
-        Berdasarkan kesepakatan harga untuk pekerjaan
-        <strong>{{ data_get($snapshot, 'transaction.package_category', '-') }}</strong>,
-        dengan ini dipesan barang sebagai berikut:
+    <table class="kv">
+        <tr>
+            <td class="no">2.</td>
+            <td class="k" style="width: 22%;">Nama</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'subsidiary.director_name', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="k">Jabatan</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'subsidiary.director_title', 'Direktur') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="k">Perusahaan</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'subsidiary.name', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="k">NPWP</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'subsidiary.npwp', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td class="k">Alamat Perusahaan</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'subsidiary.address', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td colspan="3">Yang selanjutnya disebut <strong>PIHAK KE 2</strong></td>
+        </tr>
+    </table>
+
+    <p class="justify">
+        Berdasarkan dokumen perencanaan{{ data_get($snapshot, 'stage.planning_number') ? ' nomor '.data_get($snapshot, 'stage.planning_number') : '' }}
+        pada kegiatan {{ data_get($snapshot, 'transaction.package_category', '-') }},
+        dengan ini kami sampaikan rincian pesanan sebagai berikut :
     </p>
-    <table>
+
+    <table class="grid">
         <thead>
             <tr>
-                <th>No.</th>
-                <th>Nama Produk</th>
-                <th>Spesifikasi</th>
-                <th>Harga Satuan</th>
-                <th>Jumlah</th>
-                <th>Jumlah Harga</th>
+                <th style="width: 6%;">NO</th>
+                <th>NAMA PRODUK</th>
+                <th style="width: 18%;">HARGA SATUAN</th>
+                <th style="width: 11%;">QTY</th>
+                <th style="width: 20%;">JML HARGA</th>
             </tr>
         </thead>
         <tbody>
             @foreach (data_get($snapshot, 'transaction.items', []) as $index => $item)
                 <tr>
-                    <td>{{ $index + 1 }}</td>
-                    <td>{{ data_get($item, 'item_name', '-') }}</td>
-                    <td>{{ data_get($item, 'specification', '-') }}</td>
-                    <td class="number">Rp
-                        {{ number_format((float) data_get($item, 'negotiated_price', data_get($item, 'official_price', 0)), 0, ',', '.') }}
+                    <td class="c">{{ $index + 1 }}</td>
+                    <td>
+                        {{ data_get($item, 'item_name', '-') }}
+                        @if (data_get($item, 'specification'))
+                            <br><span class="spec">{{ data_get($item, 'specification') }}</span>
+                        @endif
                     </td>
-                    <td>{{ data_get($item, 'quantity', 0) }} {{ data_get($item, 'unit', '') }}</td>
-                    <td class="number">Rp
-                        {{ number_format((float) data_get($item, 'negotiated_amount', data_get($item, 'amount', 0)), 0, ',', '.') }}
+                    <td class="num">
+                        {{ $rp(data_get($item, 'negotiated_price', data_get($item, 'official_price', 0))) }}</td>
+                    <td class="c">{{ data_get($item, 'quantity', 0) }} {{ data_get($item, 'unit', '') }}</td>
+                    <td class="num">{{ $rp(data_get($item, 'negotiated_amount', data_get($item, 'amount', 0))) }}
                     </td>
                 </tr>
             @endforeach
+            <tr>
+                <td colspan="4" class="sum-label">JUMLAH TOTAL</td>
+                <td class="sum-value">{{ $rp(data_get($snapshot, 'transaction.subtotal', 0)) }}</td>
+            </tr>
+            @foreach (['ppn' => 'PPN', 'pph_22' => 'PPh 22', 'pph_23' => 'PPh 23'] as $taxKey => $taxLabel)
+                <tr>
+                    <td colspan="4" class="sum-label">
+                        {{ $taxLabel }}@if (data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.rate") !== null)
+                            {{ data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.rate") }}%
+                        @endif
+                    </td>
+                    <td class="sum-value">
+                        {{ $rp(data_get($snapshot, "transaction.tax_breakdown.{$taxKey}.amount", 0)) }}</td>
+                </tr>
+            @endforeach
+            <tr>
+                <td colspan="4" class="sum-label">JUMLAH SETELAH PAJAK</td>
+                <td class="sum-value">{{ $rp(data_get($snapshot, 'transaction.grand_total', 0)) }}</td>
+            </tr>
         </tbody>
     </table>
+    @if (!data_get($snapshot, 'transaction.tax_breakdown.validated', false))
+        <p class="note">Konfigurasi pajak belum tervalidasi; rincian pajak di atas perlu diperiksa sebelum surat
+            pesanan digunakan.</p>
+    @endif
 
-    <table>
-        <tbody>
+    <div class="avoid-break" style="margin-top: 14px;">
+        <p style="margin-bottom: 2px;">Pesanan tersebut harus diterima paling lambat :</p>
+        <table class="kv" style="width: 60%;">
+            @if ($dueDay)
+                <tr>
+                    <td class="k" style="width: 28%;">Hari</td>
+                    <td class="sep">:</td>
+                    <td>{{ $dueDay }}</td>
+                </tr>
+            @endif
             <tr>
-                <td class="number" colspan="5">Subtotal</td>
-                <td class="number">Rp
-                    {{ number_format((float) data_get($snapshot, 'transaction.subtotal', 0), 0, ',', '.') }}</td>
+                <td class="k" style="width: 28%;">Tanggal</td>
+                <td class="sep">:</td>
+                <td>{{ data_get($snapshot, 'transaction.end_date', '-') }}</td>
             </tr>
-            <tr>
-                <td class="number" colspan="5">PPN</td>
-                <td class="number">Rp
-                    {{ number_format((float) data_get($snapshot, 'transaction.tax_breakdown.ppn.amount', 0), 0, ',', '.') }}
-                </td>
-            </tr>
-            <tr>
-                <td class="number" colspan="5">PPh 22</td>
-                <td class="number">Rp
-                    {{ number_format((float) data_get($snapshot, 'transaction.tax_breakdown.pph_22.amount', 0), 0, ',', '.') }}
-                </td>
-            </tr>
-            <tr>
-                <td class="number" colspan="5">PPh 23</td>
-                <td class="number">Rp
-                    {{ number_format((float) data_get($snapshot, 'transaction.tax_breakdown.pph_23.amount', 0), 0, ',', '.') }}
-                </td>
-            </tr>
-            <tr>
-                <th class="number" colspan="5">Jumlah setelah pajak</th>
-                <th class="number">Rp
-                    {{ number_format((float) data_get($snapshot, 'transaction.grand_total', 0), 0, ',', '.') }}</th>
-            </tr>
-        </tbody>
-    </table>
-    <p>
-        Pesanan harus diterima paling lambat {{ data_get($snapshot, 'transaction.end_date', '-') }}.
-        Durasi pekerjaan: {{ data_get($snapshot, 'transaction.duration', '-') }}.
-    </p>
-    <table class="signatures">
-        <tr>
-            <td>
-                PIHAK PERTAMA<br>Kepala Sekolah<br><br><br><br>
-                <strong>{{ data_get($snapshot, 'school.officials.headmaster.name', '________________________') }}</strong><br>
-                NIP {{ data_get($snapshot, 'school.officials.headmaster.nip', '-') }}
-            </td>
-            <td>
-                PIHAK KEDUA<br>{{ data_get($snapshot, 'subsidiary.name', '-') }}<br><br><br><br>
-                <strong>{{ data_get($snapshot, 'subsidiary.director_name', '________________________') }}</strong><br>
-                Direktur
-            </td>
-        </tr>
-    </table>
+        </table>
+        <p>Demikian Surat Pesanan ini dibuat untuk dapat dilaksanakan.</p>
+    </div>
+
+    @include('documents.partials.signature-single', [
+        'placeDate' => '',
+        'signer' => [
+            'title' => 'Kepala Sekolah',
+            'name' => data_get($headmaster, 'name', ''),
+            'subtitle' => data_get($headmaster, 'nip') ? 'NIP. ' . data_get($headmaster, 'nip') : null,
+        ],
+    ])
 </body>
 
 </html>

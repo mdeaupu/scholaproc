@@ -1,44 +1,125 @@
 <!doctype html>
 <html lang="id">
+
 <head>
     <meta charset="utf-8">
     <title>Cover - {{ data_get($snapshot, 'transaction.package_category', '-') }}</title>
+    @include('documents.partials.base-style')
     <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 12pt; line-height: 1.6; }
-        .cover { margin-top: 40px; text-align: center; }
-        .details { border-collapse: collapse; margin: 40px auto; width: 80%; }
-        .details td { padding: 8px; }
-        .label { font-weight: bold; width: 30%; }
+        /* Halaman sampul mengikuti sheet Cover: Arial tebal, rata tengah, nama sekolah besar. */
+        .cover {
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .cover .logo img {
+            width: 110px;
+            margin-bottom: 12px;
+        }
+
+        .cover .t16 {
+            font-size: 16pt;
+        }
+
+        .cover .t18 {
+            font-size: 18pt;
+        }
+
+        .cover .t14 {
+            font-size: 14pt;
+        }
+
+        .cover .gap-top {
+            margin-top: 90px;
+        }
+
+        .cover .gap-mid {
+            margin-top: 70px;
+        }
+
+        .cover table.kv {
+            width: 100%;
+            margin: 55px 0 0;
+            text-align: left;
+            font-size: 12pt;
+        }
+
+        .cover table.kv td {
+            padding: 5px 3px;
+        }
+
+        .cover table.kv td.k {
+            width: 28%;
+            text-transform: uppercase;
+        }
+
+        .cover .footer {
+            margin-top: 90px;
+        }
     </style>
 </head>
+
 <body>
-    @include('documents.partials.school-letterhead')
+    @php
+        $rp = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+        $logoMime = data_get($snapshot, 'school.letterhead.logo_mime_type');
+        $logoData = data_get($snapshot, 'school.letterhead.logo_base64');
+        $schoolName = data_get($snapshot, 'school.letterhead.sekolah', data_get($snapshot, 'school.name', '-'));
+        $address = data_get($snapshot, 'school.letterhead.alamat_lengkap', data_get($snapshot, 'school.address'));
+        $city = data_get($snapshot, 'school.city');
+    @endphp
+    @include('documents.partials.draft-mark')
     <div class="cover">
-        <p><strong>KUITANSI:</strong></p>
-        <p>{{ data_get($snapshot, 'documents.receipt.number') ?: '-' }}</p>
-        <p>{{ data_get($snapshot, 'documents.receipt.date') ?: '-' }}</p>
-        <p style="margin-top: 60px"><strong>PAKET PEKERJAAN</strong></p>
-        <h2>{{ data_get($snapshot, 'transaction.package_category', '-') }}</h2>
-        <p>DI LINGKUNGAN {{ data_get($snapshot, 'school.name', '-') }}</p>
-        <table class="details">
+        @if ($logoMime && $logoData)
+            <div class="logo"><img src="data:{{ $logoMime }};base64,{{ $logoData }}" alt="Logo"></div>
+        @endif
+        @if (data_get($snapshot, 'school.letterhead.pusat'))
+            <div class="t16">{{ data_get($snapshot, 'school.letterhead.pusat') }}</div>
+        @endif
+        <div class="t18">{{ $schoolName }}</div>
+        @if ($address)
+            <div class="t14" style="margin-top: 6px;">{{ $address }}</div>
+        @endif
+
+        <div class="t14 gap-top">KUITANSI :</div>
+        <div class="t14">{{ data_get($snapshot, 'documents.receipt.number') ?: '-' }}</div>
+        <div class="t14">Tanggal {{ data_get($snapshot, 'documents.receipt.date') ?: '-' }}</div>
+
+        <div class="t14 gap-mid">TENTANG :</div>
+        <div class="t14">PAKET PEKERJAAN</div>
+        <div class="t14">{{ data_get($snapshot, 'transaction.package_category', '-') }}</div>
+        <div class="t14">DI LINGKUNGAN {{ data_get($snapshot, 'school.name', '-') }}</div>
+
+        <table class="kv">
             <tr>
-                <td class="label">HARGA</td>
-                <td>Rp {{ number_format((float) data_get($snapshot, 'transaction.amount', 0), 0, ',', '.') }}</td>
+                <td class="k">Harga</td>
+                <td class="sep">:</td>
+                <td>{{ $rp(data_get($snapshot, 'transaction.amount', 0)) }}</td>
             </tr>
             <tr>
-                <td class="label">TERBILANG</td>
+                <td class="k">Terbilang</td>
+                <td class="sep">:</td>
                 <td>{{ data_get($snapshot, 'transaction.amount_in_words', '-') }}</td>
             </tr>
             <tr>
-                <td class="label">REKANAN PELAKSANA</td>
+                <td class="k">Rekanan Pelaksana</td>
+                <td class="sep">:</td>
                 <td>{{ data_get($snapshot, 'subsidiary.name', '-') }}</td>
             </tr>
             <tr>
-                <td class="label">ALAMAT</td>
+                <td class="k">Alamat</td>
+                <td class="sep">:</td>
                 <td>{{ data_get($snapshot, 'subsidiary.address', '-') }}</td>
             </tr>
         </table>
-        <p>{{ data_get($snapshot, 'transaction.budget_year', '-') }}</p>
+
+        <div class="t16 footer">
+            @if ($city)
+                {{ \Illuminate\Support\Str::upper($city) }}<br>
+            @endif
+            TAHUN ANGGARAN {{ data_get($snapshot, 'transaction.budget_year', '-') }}
+        </div>
     </div>
 </body>
+
 </html>

@@ -1,39 +1,109 @@
 <!doctype html>
 <html lang="id">
+
 <head>
     <meta charset="utf-8">
     <title>Dokumen Perencanaan - {{ data_get($snapshot, 'transaction.package_category', '-') }}</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 10pt; line-height: 1.5; }
-        h1, .center { text-align: center; }
-        table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-        th, td { border: 1px solid #444; padding: 6px; text-align: left; }
-        .number { text-align: right; }
-    </style>
+    @include('documents.partials.base-style')
 </head>
+
 <body>
+    @php
+        $rp = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+        $headmaster = data_get($snapshot, 'school.officials.headmaster', []);
+        $city = data_get($snapshot, 'school.city');
+        $placeDate = trim(($city ? $city . ', ' : '') . data_get($snapshot, 'document_date_numeric', ''), ' ,');
+    @endphp
     @include('documents.partials.school-letterhead')
-    <h1>DOKUMEN PERENCANAAN</h1>
-    <p class="center">Nomor: {{ data_get($snapshot, 'document_number', '-') }}</p>
-    <p>
-        Sekolah: {{ data_get($snapshot, 'school.name', '-') }}<br>
-        Alamat: {{ data_get($snapshot, 'school.address', '-') }}<br>
-        Paket: {{ data_get($snapshot, 'transaction.package_category', '-') }}<br>
-        Sumber anggaran: {{ data_get($snapshot, 'transaction.funding_source', '-') }}<br>
-        Tahun anggaran: {{ data_get($snapshot, 'transaction.budget_year', '-') }}<br>
-        Mulai: {{ data_get($snapshot, 'transaction.start_date', '-') }} |
-        Selesai: {{ data_get($snapshot, 'transaction.end_date', '-') }} |
-        Lama pengerjaan: {{ data_get($snapshot, 'transaction.duration', '-') }}
-    </p>
-    <table>
+
+    <div class="doc-title">Dokumen Perencanaan</div>
+    <div class="doc-number">{{ data_get($snapshot, 'document_number', '-') }}</div>
+
+    <table class="kv caps">
+        <tr>
+            <td class="k">Nama Satuan Pendidikan</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'school.name', '-') }}</td>
+        </tr>
+        <tr>
+            <td class="k">Alamat Satuan Pendidikan</td>
+            <td class="sep">:</td>
+            <td style="text-transform: none;">{{ data_get($snapshot, 'school.address', '-') }}</td>
+        </tr>
+        <tr>
+            <td class="k">Kategori Barang/Jasa</td>
+            <td class="sep">:</td>
+            <td style="text-transform: none;">{{ data_get($snapshot, 'transaction.package_category', '-') }}</td>
+        </tr>
+    </table>
+
+    <table class="grid">
         <thead>
-            <tr><th>No.</th><th>Jenis</th><th>Keterangan</th></tr>
+            <tr>
+                <th style="width: 7%;">NO</th>
+                <th style="width: 33%;">JENIS</th>
+                <th>KETERANGAN</th>
+            </tr>
         </thead>
         <tbody>
-            <tr><td>1</td><td>Jumlah Barang/Jasa</td><td>{{ data_get($snapshot, 'transaction.quantity_total', 0) }}</td></tr>
-            <tr><td>2</td><td>Total Anggaran</td><td class="number">Rp {{ number_format((float) data_get($snapshot, 'transaction.subtotal', 0), 0, ',', '.') }}</td></tr>
-            <tr><td>3</td><td>Persyaratan Penyedia</td><td>Identitas penyedia, NPWP, NIB, dan dokumen legalitas terkait.</td></tr>
+            <tr>
+                <td class="c">1</td>
+                <td>JUMLAH BARANG/JASA</td>
+                <td>{{ data_get($snapshot, 'transaction.quantity_total', 0) }}</td>
+            </tr>
+            <tr>
+                <td class="c">2</td>
+                <td>TOTAL ANGGARAN</td>
+                <td>{{ $rp(data_get($snapshot, 'transaction.subtotal', 0)) }}</td>
+            </tr>
+            <tr>
+                <td class="c">3</td>
+                <td>TANGGAL MULAI PEKERJAAN</td>
+                <td>{{ data_get($snapshot, 'transaction.start_date', '-') }}</td>
+            </tr>
+            <tr>
+                <td class="c">4</td>
+                <td>TANGGAL SELESAI PEKERJAAN</td>
+                <td>{{ data_get($snapshot, 'transaction.end_date', '-') }}</td>
+            </tr>
+            <tr>
+                <td class="c">5</td>
+                <td>LAMA PENGERJAAN</td>
+                <td>{{ data_get($snapshot, 'transaction.duration', '-') }}</td>
+            </tr>
+            <tr>
+                <td class="c">6</td>
+                <td>SUMBER ANGGARAN</td>
+                <td>{{ data_get($snapshot, 'transaction.funding_source', '-') }}</td>
+            </tr>
+            <tr>
+                <td class="c">7</td>
+                <td>TAHUN ANGGARAN</td>
+                <td>{{ data_get($snapshot, 'transaction.budget_year', '-') }}</td>
+            </tr>
+            <tr>
+                <td class="c">8</td>
+                <td>PERSYARATAN PENYEDIA</td>
+                <td>
+                    PERORANGAN/BADAN USAHA<br>
+                    MEMENUHI SYARAT SEBAGAI BERIKUT :<br>
+                    A. IDENTITAS PENYEDIA<br>
+                    B. NOMOR POKOK WAJIB PAJAK (NPWP)<br>
+                    C. NOMOR INDUK BERUSAHA (NIB)<br>
+                    D. BUKTI LAPORAN PAJAK TAHUN TERAKHIR
+                </td>
+            </tr>
         </tbody>
     </table>
+
+    @include('documents.partials.signature-single', [
+        'placeDate' => $placeDate,
+        'signer' => [
+            'title' => 'Pelaksana',
+            'name' => data_get($headmaster, 'name', ''),
+            'subtitle' => data_get($headmaster, 'nip') ? 'NIP. ' . data_get($headmaster, 'nip') : null,
+        ],
+    ])
 </body>
+
 </html>

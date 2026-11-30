@@ -1,105 +1,134 @@
 <!doctype html>
 <html lang="id">
+
 <head>
     <meta charset="utf-8">
-    <title>BAST - {{ data_get($snapshot, 'document_number', '-') }}</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 10pt; line-height: 1.5; }
-        h1, .center { text-align: center; }
-        table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-        th, td { border: 1px solid #444; padding: 6px; text-align: left; }
-        .signatures { margin-top: 48px; }
-        .signatures td { border: 0; text-align: center; width: 50%; }
-    </style>
+    <title>Kuitansi - {{ data_get($snapshot, 'document_number', '-') }}</title>
+    @include('documents.partials.base-style')
 </head>
+
 <body>
-    @include('documents.partials.letterhead')
     @php
-        $schoolHeadmaster = data_get($snapshot, 'school.officials.headmaster')
-            ?? collect(data_get($snapshot, 'stage.signatories', []))->firstWhere('role', 'headmaster')
-            ?? [];
+        $rp = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+        $headmaster = data_get($snapshot, 'school.officials.headmaster', []);
+        $treasurer = data_get($snapshot, 'school.officials.treasurer', []);
+        $inspector = data_get($snapshot, 'school.officials.inspector', []);
+        $signatories = data_get($snapshot, 'transaction.receipt_signatories', []);
+        $schoolSigner = data_get($signatories, 'school') ?: data_get($headmaster, 'name', '');
+        $treasurerSigner = data_get($signatories, 'treasurer') ?: data_get($treasurer, 'name');
+        $providerSigner = data_get($signatories, 'provider') ?: data_get($snapshot, 'subsidiary.director_name', '');
+        $city = data_get($snapshot, 'school.city');
+        $placeDate = trim(($city ? $city . ', ' : '') . data_get($snapshot, 'document_date_numeric', ''), ' ,');
+        $payment = data_get($snapshot, 'transaction.payment', []);
+        $colWidth = $treasurerSigner ? '33%' : '50%';
     @endphp
-    <h1>BERITA ACARA SERAH TERIMA (BAST)</h1>
-    <p class="center">
-        Nomor BAST: {{ data_get($snapshot, 'document_number', '-') }}<br>
-        Tanggal: {{ data_get($snapshot, 'document_date_numeric', '-') }}
-    </p>
-    <p>
-        Berdasarkan Surat Pesanan Nomor
-        <strong>{{ data_get($snapshot, 'stage.purchase_order.number', '-') }}</strong>
-        tanggal {{ data_get($snapshot, 'stage.purchase_order.date', '-') }} untuk pekerjaan
-        <strong>{{ data_get($snapshot, 'transaction.package_category', '-') }}</strong>,
-        Tahun Anggaran {{ data_get($snapshot, 'transaction.budget_year', '-') }}.
-    </p>
-    <p>
-        Pada tanggal {{ data_get($snapshot, 'stage.received_at', '-') }},
-        PIHAK KEDUA menyerahkan dan PIHAK PERTAMA menerima hasil pekerjaan
-        {{ data_get($snapshot, 'transaction.package_category', '-') }}.
-    </p>
-    <table>
-        <tbody>
-            <tr>
-                <th colspan="2">PIHAK PERTAMA — Penerima</th>
-                <th colspan="2">PIHAK KEDUA — Penyerah</th>
-            </tr>
-            <tr>
-                <td>Nama</td><td>{{ data_get($schoolHeadmaster, 'name', '-') }}</td>
-                <td>Nama</td><td>{{ data_get($snapshot, 'subsidiary.director_name', '-') }}</td>
-            </tr>
-            <tr>
-                <td>Jabatan</td><td>{{ data_get($schoolHeadmaster, 'title', 'Kepala Sekolah') }}</td>
-                <td>Jabatan</td><td>Direktur {{ data_get($snapshot, 'subsidiary.name', '-') }}</td>
-            </tr>
-            <tr>
-                <td>NIP</td><td>{{ data_get($schoolHeadmaster, 'nip', '-') }}</td>
-                <td>NPWP</td><td>{{ data_get($snapshot, 'subsidiary.npwp', '-') }}</td>
-            </tr>
-            <tr>
-                <td>Alamat</td><td>{{ data_get($snapshot, 'school.address', '-') }}</td>
-                <td>Alamat</td><td>{{ data_get($snapshot, 'subsidiary.address', '-') }}</td>
-            </tr>
-            <tr>
-                <td>Kontak</td>
-                <td>{{ data_get($snapshot, 'school.phone', '-') }} · {{ data_get($snapshot, 'school.email', '-') }}</td>
-                <td>Kontak</td>
-                <td>{{ data_get($snapshot, 'subsidiary.phone', '-') }} · {{ data_get($snapshot, 'subsidiary.email', '-') }}</td>
-            </tr>
-        </tbody>
-    </table>
-    <table>
-        <thead>
-            <tr><th>No.</th><th>Nama Barang/Jasa</th><th>Jumlah Diserahkan</th><th>Jumlah Diterima</th><th>Kondisi</th><th>Catatan</th></tr>
-        </thead>
-        <tbody>
-            @foreach (data_get($snapshot, 'stage.items', []) as $index => $item)
-                <tr>
-                    <td>{{ $index + 1 }}</td>
-                    <td>{{ data_get($item, 'item', '-') }}</td>
-                    <td>{{ data_get($item, 'ordered_quantity', '-') }} {{ data_get($item, 'unit', '') }}</td>
-                    <td>{{ data_get($item, 'quantity', '-') }} {{ data_get($item, 'unit', '') }}</td>
-                    <td>{{ data_get($item, 'condition', '-') }}</td>
-                    <td>{{ data_get($item, 'issue_notes', '-') }}</td>
-                </tr>
-            @endforeach
-        </tbody>
-    </table>
-    <p>
-        Dokumen ini mencatat serah terima pada tahap {{ data_get($snapshot, 'stage.verified_at', '-') }}.
-        Catatan penerimaan: {{ data_get($snapshot, 'stage.receipt_notes', '-') }}
-    </p>
-    <table class="signatures">
+    @include('documents.partials.letterhead', ['identity' => true])
+
+    <div class="doc-title">Kuitansi Pembayaran</div>
+
+    <table class="kv" style="margin-top: 10px;">
         <tr>
-            <td>
-                PIHAK PERTAMA,<br>Kepala Sekolah<br><br><br><br>
-                <strong>{{ data_get($schoolHeadmaster, 'name', '________________________') }}</strong><br>
-                NIP {{ data_get($schoolHeadmaster, 'nip', '-') }}
+            <td style="width: 55%;"></td>
+            <td style="width: 20%;">Tahun Anggaran</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'transaction.budget_year', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td>Nomor</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'document_number', '-') }}</td>
+        </tr>
+        <tr>
+            <td></td>
+            <td>Sumber Dana</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'transaction.funding_source', '-') }}</td>
+        </tr>
+    </table>
+
+    <table class="kv" style="margin-top: 8px;">
+        <tr>
+            <td class="k" style="width: 22%;">Sudah diterima dari</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'school.name', '-') }}</td>
+        </tr>
+        <tr>
+            <td class="k">Jumlah uang</td>
+            <td class="sep">:</td>
+            <td>{{ $rp(data_get($payment, 'amount', data_get($snapshot, 'transaction.amount', 0))) }}</td>
+        </tr>
+        <tr>
+            <td class="k">Terbilang</td>
+            <td class="sep">:</td>
+            <td class="bold italic">{{ data_get($snapshot, 'transaction.amount_in_words', '-') }}</td>
+        </tr>
+        <tr>
+            <td class="k">Untuk Pembayaran</td>
+            <td class="sep">:</td>
+            <td>{{ data_get($snapshot, 'transaction.package_category', '-') }}</td>
+        </tr>
+        {{-- Tambahan PRD (kuitansi hanya terbit setelah pembayaran terkonfirmasi); tidak ada di workbook. Baris kosong tidak dicetak. --}}
+        @foreach (['method_label' => 'Metode pembayaran', 'paid_at' => 'Tanggal pembayaran', 'confirmed_at' => 'Tanggal konfirmasi', 'reference' => 'Referensi pembayaran'] as $paymentKey => $paymentLabel)
+            @if (data_get($payment, $paymentKey))
+                <tr>
+                    <td class="k">{{ $paymentLabel }}</td>
+                    <td class="sep">:</td>
+                    <td>{{ data_get($payment, $paymentKey) }}</td>
+                </tr>
+            @endif
+        @endforeach
+    </table>
+
+    @if ($placeDate)
+        <p class="place-date" style="margin-left: 50%;">{{ $placeDate }}</p>
+    @endif
+    <table class="signature-table" style="margin-top: 4px;">
+        <tr>
+            <td style="width: {{ $colWidth }};">
+                <p>Diserahkan Oleh,</p>
+                <p>Kepala Sekolah</p>
+                <div class="signature-space"></div>
+                <p class="signature-name">{{ $schoolSigner }}</p>
+                @if (data_get($headmaster, 'nip'))
+                    <p>NIP. {{ data_get($headmaster, 'nip') }}</p>
+                @endif
             </td>
-            <td>
-                PIHAK KEDUA,<br>{{ data_get($snapshot, 'subsidiary.name', '-') }}<br><br><br><br>
-                <strong>{{ data_get($snapshot, 'subsidiary.director_name', '________________________') }}</strong><br>
-                Direktur
+            @if ($treasurerSigner)
+                <td style="width: {{ $colWidth }};">
+                    <p>Pejabat pembayaran,</p>
+                    <p>Bendahara</p>
+                    <div class="signature-space"></div>
+                    <p class="signature-name">{{ $treasurerSigner }}</p>
+                    @if (data_get($treasurer, 'nip'))
+                        <p>NIP. {{ data_get($treasurer, 'nip') }}</p>
+                    @endif
+                </td>
+            @endif
+            <td style="width: {{ $colWidth }};">
+                <p>Diterima Oleh,</p>
+                <p>{{ data_get($snapshot, 'subsidiary.name', '-') }}</p>
+                <div class="signature-space"></div>
+                <p class="signature-name">{{ $providerSigner }}</p>
+                <p>{{ data_get($snapshot, 'subsidiary.director_title', 'Direktur') }}</p>
+            </td>
+        </tr>
+    </table>
+
+    <p class="center" style="margin-top: 22px;">Barang/Pekerjaan tersebut telah diterima/diselesaikan dengan lengkap dan
+        baik</p>
+    <table class="signature-table">
+        <tr>
+            <td style="width: 100%;">
+                <p>Pemeriksa Barang</p>
+                <div class="signature-space"></div>
+                <p class="signature-name">{{ data_get($inspector, 'name', '') }}</p>
+                @if (data_get($inspector, 'nip'))
+                    <p>NIP. {{ data_get($inspector, 'nip') }}</p>
+                @endif
             </td>
         </tr>
     </table>
 </body>
+
 </html>

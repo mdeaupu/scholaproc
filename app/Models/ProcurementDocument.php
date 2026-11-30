@@ -21,6 +21,9 @@ class ProcurementDocument extends Model
         'subsidiary_snapshot',
         'version',
         'issued_by',
+        'voided_at',
+        'void_reason',
+        'voided_by',
     ];
 
     protected static function booted(): void
@@ -106,8 +109,30 @@ class ProcurementDocument extends Model
             'subsidiary_snapshot' => 'array',
             'document_snapshot' => 'array',
             'issued_at' => 'datetime',
+            'voided_at' => 'datetime',
             'version' => 'integer',
         ];
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->whereNull('voided_at');
+    }
+
+    public function isVoided(): bool
+    {
+        return $this->voided_at !== null;
+    }
+
+    public function void(User $actor, string $reason): void
+    {
+        if ($this->voided_at !== null) {
+            return;
+        }
+        $this->voided_at = now();
+        $this->void_reason = $reason;
+        $this->voided_by = $actor->id;
+        $this->save();
     }
 
     public function procurementRequest(): BelongsTo

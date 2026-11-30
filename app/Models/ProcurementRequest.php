@@ -434,6 +434,10 @@ class ProcurementRequest extends Model
                 $this->allowSnapshotCorrection = false;
             }
 
+            foreach ($this->documents()->active()->get() as $document) {
+                $document->void($actor, 'Koreksi Anak Perusahaan: '.$reason);
+            }
+
             activity()
                 ->performedOn($this)
                 ->causedBy($actor)
@@ -1264,6 +1268,7 @@ class ProcurementRequest extends Model
             'specification' => $item->specification,
             'unit' => $item->unit?->name,
             'quantity' => $item->quantity,
+            'estimated_price' => (string) $item->estimated_price,
             'official_price' => (string) $item->official_price,
             'amount' => number_format((float) $item->quantity * (float) $item->official_price, 2, '.', ''),
         ])->all();

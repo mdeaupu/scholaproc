@@ -474,3 +474,78 @@ test('admin can verify school draft and resolve follow-up from processing panel'
     expect($receiptItem->refresh()->follow_up_status)->toBe('resolved')
         ->and($request->fresh()->status)->toBe(ProcurementRequest::STATUS_RECEIVED);
 });
+
+test('payment method validation accepts cash and transfer', function () {
+    [$request, $admin, $item] = makeProcessingRequest();
+
+    app(ProcurementProcessingService::class)->recordDelivery($request, $admin, now()->toDateString(), [$item->id => 10]);
+    $receipt = app(ProcurementProcessingService::class)->recordReceipt($request, $admin, now()->toDateString(), [$item->id => ['quantity' => 10, 'condition' => 'good']]);
+    app(ProcurementProcessingService::class)->verifyReceipt($receipt, $admin);
+    $invoice = app(ProcurementProcessingService::class)->processInvoice($request, $admin);
+
+    $paymentCash = app(ProcurementProcessingService::class)->recordPayment($invoice, $admin, 111000, 'cash', 'CASH-001', now()->toDateString());
+    expect($paymentCash->method)->toBe('cash')
+        ->and($paymentCash->method_label)->toBe('Cash');
+
+    $request->fresh()->update(['status' => ProcurementRequest::STATUS_INVOICED]);
+    $invoice->payment()->delete();
+    $invoice->refresh();
+
+    $paymentTransfer = app(ProcurementProcessingService::class)->recordPayment($invoice, $admin, 111000, 'transfer', 'TRF-001', now()->toDateString());
+    expect($paymentTransfer->method)->toBe('transfer')
+        ->and($paymentTransfer->method_label)->toBe('Transfer');
+});
+
+test('payment method validation rejects invalid method', function () {
+    [$request, $admin, $item] = makeProcessingRequest();
+
+    app(ProcurementProcessingService::class)->recordDelivery($request, $admin, now()->toDateString(), [$item->id => 10]);
+    $receipt = app(ProcurementProcessingService::class)->recordReceipt($request, $admin, now()->toDateString(), [$item->id => ['quantity' => 10, 'condition' => 'good']]);
+    app(ProcurementProcessingService::class)->verifyReceipt($receipt, $admin);
+    $invoice = app(ProcurementProcessingService::class)->processInvoice($request, $admin);
+
+    expect(fn () => app(ProcurementProcessingService::class)->recordPayment($invoice, $admin, 111000, 'cheque', null, now()->toDateString()))
+        ->toThrow(LogicException::class, 'Jumlah dan metode pembayaran wajib diisi dengan nilai yang valid');
+
+    expect(fn () => app(ProcurementProcessingService::class)->recordPayment($invoice, $admin, 111000, '', null, now()->toDateString()))
+        ->toThrow(LogicException::class, 'Jumlah dan metode pembayaran wajib diisi dengan nilai yang valid');
+});
+
+test('payment method label appears in receipt document snapshot', function () {
+    [$request, $admin, $item] = makeProcessingRequest();
+
+    app(ProcurementProcessingService::class)->recordDelivery($request, $admin, now()->toDateString(), [$item->id => 10]);
+    $receipt = app(ProcurementProcessingService::class)->recordReceipt($request, $admin, now()->toDateString(), [$item->id => ['quantity' => 10, 'condition' => 'good']]);
+    app(ProcurementProcessingService::class)->verifyReceipt($receipt, $admin);
+    $invoice = app(ProcurementProcessingService::class)->processInvoice($request, $admin);
+    $payment = app(ProcurementProcessingService::class)->recordPayment($invoice, $admin, 111000, 'cash', 'CASH-001', now()->toDateString());
+    app(ProcurementProcessingService::class)->confirmPayment($payment, $admin);
+
+    $receiptDoc = $request->fresh()->documents()->where('document_type', 'receipt')->firstOrFail();
+    $snapshot = $receiptDoc->document_snapshot;
+
+    expect(data_get($snapshot, 'transaction.payment.method'))->toBe('cash')
+        ->and(data_get($snapshot, 'transaction.payment.method_label'))->toBe('Cash');
+});
+
+test('processing panel payment method dropdown renders with correct options', function () {
+    [$request, $admin, $item] = makeProcessingRequest();
+
+    app(ProcurementProcessingService::class)->recordDelivery($request, $admin, now()->toDateString(), [$item->id => 10]);
+    $receipt = app(ProcurementProcessingService::class)->recordReceipt($request, $admin, now()->toDateString(), [$item->id => ['quantity' => 10, 'condition' => 'good']]);
+    app(ProcurementProcessingService::class)->verifyReceipt($receipt, $admin);
+    $invoice = app(ProcurementProcessingService::class)->processInvoice($request, $admin);
+
+    Livewire::actingAs($admin)
+        ->test(ProcurementProcessingPanel::class, ['procurementRequest' => $request->fresh()])
+        ->assertSee('Metode pembayaran')
+        ->assertSee('Pilih metode pembayaran')
+        ->set('paymentAmount', 111000)
+        ->set('paymentMethod', 'cash')
+        ->set('paymentReference', 'CASH-001')
+        ->set('paymentDate', now()->toDateString())
+        ->call('recordPayment')
+        ->assertHasNoErrors();
+
+    expect($request->fresh()->invoice->payment->method)->toBe('cash');
+});

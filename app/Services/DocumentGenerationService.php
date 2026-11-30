@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Helpers\Terbilang;
 use App\Models\ProcurementDocument;
 use App\Models\ProcurementNegotiation;
+use App\Models\ProcurementPayment;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\User;
@@ -62,6 +63,7 @@ class DocumentGenerationService
 
             $previous = $request->documents()
                 ->where('document_type', $type)
+                ->active()
                 ->orderByDesc('version')
                 ->first();
             if ($previous?->issued_at !== null) {
@@ -84,7 +86,6 @@ class DocumentGenerationService
                 }
             }
 
-            $version = ((int) ($previous?->version ?? 0)) + 1;
             $identity = $this->completeIdentitySnapshot(
                 $request->subsidiary_snapshot ?? [],
                 $request->subsidiary?->documentIdentitySnapshot() ?? []
@@ -123,6 +124,7 @@ class DocumentGenerationService
             }
 
             $schoolSnapshot = $this->schoolSnapshot($request);
+            $version = ((int) $request->documents()->where('document_type', $type)->max('version') ?? 0) + 1;
             [$version, $documentNumber] = $this->nextVersionAndNumber($request, $type, $version);
             $documentDate = now()->toDateString();
             $documentDateSnapshot = $this->dateSnapshot($documentDate);
@@ -329,12 +331,22 @@ class DocumentGenerationService
         array $identity,
         array $schoolSnapshot
     ): array {
+        $request->refresh();
+        $request->load(['items.unit', 'items.negotiations', 'signatories', 'subsidiary.legalDocuments', 'school.setting']);
+
         $priceLines = collect($request->price_snapshot['items'] ?? [])
             ->keyBy('item_id');
         $items = $request->items->map(function (ProcurementRequestItem $item) use ($priceLines): array {
             $lockedLine = $priceLines->get($item->id, []);
-            $offeredPrice = (float) ($lockedLine['estimated_price'] ?? $item->estimated_price);
-            $negotiatedPrice = (float) ($lockedLine['official_price'] ?? $item->official_price ?? 0);
+            $latestNegotiation = $item->negotiations->sortByDesc('round_number')->first();
+            $offeredPrice = (float) ($lockedLine['offered_price']
+                ?? $lockedLine['estimated_price']
+                ?? $item->estimated_price);
+            $negotiatedPrice = (float) ($lockedLine['agreed_price']
+                ?? $lockedLine['official_price']
+                ?? $item->official_price
+                ?? $latestNegotiation?->offered_price
+                ?? 0);
 
             return [
                 'item_id' => $item->id,
@@ -426,6 +438,7 @@ class DocumentGenerationService
             'payment' => $payment ? [
                 'amount' => (float) $payment->amount,
                 'method' => $payment->method,
+                'method_label' => ProcurementPayment::METHODS[$payment->method] ?? $payment->method,
                 'reference' => $payment->reference,
                 'paid_at' => $payment->paid_at?->toDateString(),
                 'confirmed_at' => $payment->confirmed_at?->toIso8601String(),

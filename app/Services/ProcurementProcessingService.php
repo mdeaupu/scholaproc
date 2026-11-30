@@ -564,8 +564,9 @@ class ProcurementProcessingService
         string $paidAt
     ): ProcurementPayment {
         $this->authorizeInternal($actor);
-        if ($amount <= 0 || trim($method) === '') {
-            throw new LogicException('Jumlah dan metode pembayaran wajib diisi.');
+        $validMethods = ['cash', 'transfer'];
+        if ($amount <= 0 || trim($method) === '' || ! in_array($method, $validMethods, true)) {
+            throw new LogicException('Jumlah dan metode pembayaran wajib diisi dengan nilai yang valid (cash atau transfer).');
         }
 
         return DB::transaction(function () use ($invoice, $actor, $amount, $method, $reference, $paidAt): ProcurementPayment {

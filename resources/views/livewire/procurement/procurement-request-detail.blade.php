@@ -597,23 +597,28 @@
                 @php
                     $indicator = $tabIndicators[$tab['key']] ?? null;
                     $isActive = $activeTab === $tab['key'];
+                    $isLocked = $this->isTabLocked($tab['key']);
+                    $lockReason = $isLocked ? $this->tabLockReason($tab['key']) : '';
                 @endphp
                 <button type="button" wire:click="setActiveTab('{{ $tab['key'] }}')"
                     @if ($isActive) aria-current="page" @endif
+                    @if ($isLocked) disabled title="{{ $lockReason }}" @endif
                     class="flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm transition-colors
-                        {{ $isActive
-                            ? 'text-blue-600 border-b-2 border-blue-600 font-semibold'
-                            : 'border-transparent text-gray-500 hover:text-gray-700' }}">
-                    <x-mary-icon :name="$tab['icon']" class="h-5 w-5" />
+                        {{ $isLocked
+                            ? 'cursor-not-allowed border-transparent text-gray-400 opacity-60'
+                            : ($isActive
+                                ? 'text-blue-600 border-b-2 border-blue-600 font-semibold'
+                                : 'border-transparent text-gray-500 hover:text-gray-700') }}">
+                    <x-mary-icon :name="$isLocked ? 'o-lock-closed' : $tab['icon']" class="h-5 w-5" />
                     <span>{{ $tab['label'] }}</span>
 
-                    @if ($indicator === 'action')
+                    @if (!$isLocked && $indicator === 'action')
                         <span class="relative flex h-2.5 w-2.5" title="Giliran Anda bertindak di tab ini">
                             <span
                                 class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF8040] opacity-75"></span>
                             <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#FF8040]"></span>
                         </span>
-                    @elseif ($indicator === 'waiting')
+                    @elseif (!$isLocked && $indicator === 'waiting')
                         <span class="inline-flex h-2 w-2 rounded-full bg-[#0046FF]"
                             title="Sedang menunggu pihak terkait"></span>
                     @endif

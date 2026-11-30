@@ -67,8 +67,50 @@ class ProcurementRequestDetail extends Component
     public function setActiveTab(string $tab): void
     {
         abort_unless(in_array($tab, ['informasi', 'negosiasi', 'pengiriman', 'dokumen', 'riwayat'], true), 404);
+        abort_if($this->isTabLocked($tab), 403);
 
         $this->activeTab = $tab;
+    }
+
+    public function isTabLocked(string $tab): bool
+    {
+        $request = $this->procurementRequest;
+        $isSchool = auth()->user()?->isSchool() ?? false;
+
+        $isEarlyStage = in_array($request->status, [
+            ProcurementRequest::STATUS_DRAFT,
+            ProcurementRequest::STATUS_NEEDS_REVISION,
+            ProcurementRequest::STATUS_REJECTED,
+            ProcurementRequest::STATUS_SUBMITTED,
+        ], true);
+
+        $isShippingUnlocked = in_array($request->status, [
+            ProcurementRequest::STATUS_PRICE_AGREED,
+            ProcurementRequest::STATUS_PROCESSING,
+            ProcurementRequest::STATUS_PARTIALLY_RECEIVED,
+            ProcurementRequest::STATUS_DISPUTED,
+            ProcurementRequest::STATUS_RECEIVED,
+            ProcurementRequest::STATUS_INVOICED,
+            ProcurementRequest::STATUS_PAYMENT_PENDING,
+            ProcurementRequest::STATUS_COMPLETED,
+        ], true);
+
+        return match ($tab) {
+            'negosiasi' => $isEarlyStage || ($isSchool && ! $request->canShowNegotiation()),
+            'pengiriman' => ! $isShippingUnlocked,
+            'dokumen' => $isEarlyStage,
+            default => false,
+        };
+    }
+
+    public function tabLockReason(string $tab): string
+    {
+        return match ($tab) {
+            'negosiasi' => 'Prasyarat: Pengajuan harus diverifikasi & ditetapkan anak perusahaan',
+            'pengiriman' => 'Prasyarat: Harga negosiasi harus disepakati terlebih dahulu',
+            'dokumen' => 'Prasyarat: Pengajuan harus diverifikasi terlebih dahulu',
+            default => '',
+        };
     }
 
     public function deleteDraft()

@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'waha' => [
+        'enforce_for_procurement' => env('WAHA_ENFORCE_FOR_PROCUREMENT', true),
+    ],
+
 ];

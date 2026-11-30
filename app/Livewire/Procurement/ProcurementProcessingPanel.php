@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Procurement;
 
+use App\Livewire\Procurement\Concerns\GuardsWhatsAppProcurement;
 use App\Models\ProcurementPayment;
 use App\Models\ProcurementReceipt;
 use App\Models\ProcurementReceiptItem;
@@ -16,6 +17,7 @@ use Mary\Traits\Toast;
 
 class ProcurementProcessingPanel extends Component
 {
+    use GuardsWhatsAppProcurement;
     use Toast;
 
     public ProcurementRequest $procurementRequest;
@@ -66,12 +68,21 @@ class ProcurementProcessingPanel extends Component
 
     public function startProcessing(ProcurementProcessingService $service): void
     {
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->perform(fn () => $service->startProcessing($this->procurementRequest, auth()->user()));
     }
 
     public function recordDelivery(ProcurementProcessingService $service): void
     {
         $this->authorizeInternal();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate([
             'deliveryDate' => ['required', 'date'],
             'deliveryQuantities' => ['required', 'array'],
@@ -98,6 +109,11 @@ class ProcurementProcessingPanel extends Component
     public function recordReceipt(ProcurementProcessingService $service): void
     {
         $this->authorizeInternal();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate([
             'receiptDate' => ['required', 'date'],
             'receiptRows' => ['required', 'array'],
@@ -125,6 +141,11 @@ class ProcurementProcessingPanel extends Component
     public function verifyReceipt(int $receiptId, ProcurementProcessingService $service): void
     {
         $this->authorizeInternal();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $receipt = $this->procurementRequest->receipts()->findOrFail($receiptId);
         $this->perform(fn () => $service->verifyReceipt($receipt, auth()->user()));
     }
@@ -132,6 +153,11 @@ class ProcurementProcessingPanel extends Component
     public function resolveIssue(int $itemId, ProcurementProcessingService $service): void
     {
         $this->authorizeInternal();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate(['resolutionNotes' => ['required', 'string', 'min:5', 'max:2000']]);
 
         $item = ProcurementReceiptItem::query()
@@ -143,12 +169,21 @@ class ProcurementProcessingPanel extends Component
 
     public function processInvoice(ProcurementProcessingService $service): void
     {
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->perform(fn () => $service->processInvoice($this->procurementRequest, auth()->user()));
     }
 
     public function recordPayment(ProcurementProcessingService $service): void
     {
         $this->authorizeInternal();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate([
             'paymentAmount' => ['required', 'numeric', 'gt:0'],
             'paymentMethod' => ['required', 'string', 'in:cash,transfer'],
@@ -172,6 +207,10 @@ class ProcurementProcessingPanel extends Component
 
     public function confirmPayment(ProcurementProcessingService $service): void
     {
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $payment = $this->procurementRequest->invoice?->payment;
         abort_unless($payment instanceof ProcurementPayment, 404);
         $this->perform(fn () => $service->confirmPayment($payment, auth()->user()));
@@ -219,6 +258,10 @@ class ProcurementProcessingPanel extends Component
 
     public function complete(): void
     {
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->perform(fn () => $this->procurementRequest->complete(auth()->user()));
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Procurement;
 
+use App\Livewire\Procurement\Concerns\GuardsWhatsAppProcurement;
 use App\Models\ProcurementNegotiation;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
@@ -13,6 +14,7 @@ use Mary\Traits\Toast;
 
 class NegotiationPanel extends Component
 {
+    use GuardsWhatsAppProcurement;
     use Toast;
 
     public ProcurementRequest $procurementRequest;
@@ -91,6 +93,10 @@ class NegotiationPanel extends Component
         $user = auth()->user();
         abort_unless($user instanceof User, 403);
 
+        if (! $user->isSchool() && ! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate([
             'offerPrice' => 'required|numeric|min:1',
         ], [
@@ -128,6 +134,10 @@ class NegotiationPanel extends Component
     {
         $user = auth()->user();
         abort_unless($user instanceof User, 403);
+
+        if (! $user->isSchool() && ! $this->ensureWhatsAppConnected()) {
+            return;
+        }
 
         if (! $user->canDecideNegotiation($this->procurementRequest)
             && ! $user->isAdmin()
@@ -167,6 +177,10 @@ class NegotiationPanel extends Component
     {
         $user = auth()->user();
         abort_unless($user !== null, 403);
+
+        if (! $user->isSchool() && ! $this->ensureWhatsAppConnected()) {
+            return;
+        }
 
         $this->validate([
             'rejectReason' => 'required|string|min:3',

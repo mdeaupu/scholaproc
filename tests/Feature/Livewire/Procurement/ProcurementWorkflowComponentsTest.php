@@ -83,7 +83,19 @@ test('procurement detail tabs switch visible content and default to negotiation 
     Livewire::test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
         ->assertSet('activeTab', 'informasi')
         ->assertSee('Informasi & Barang')
-        ->assertSee('Detail Barang')
+        ->assertSee('Detail Barang');
+
+    // Setelah verifikasi, tab Dokumen & Ruang Negosiasi terbuka (stage-gating).
+    $admin = User::factory()->admin()->create();
+    $verified = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'status' => ProcurementRequest::STATUS_VERIFIED,
+    ]);
+    ProcurementRequestItem::factory()->create(['procurement_request_id' => $verified->id]);
+
+    Livewire::actingAs($admin)
+        ->test(ProcurementRequestDetail::class, ['procurementRequest' => $verified])
+        ->assertSet('activeTab', 'informasi')
         ->call('setActiveTab', 'dokumen')
         ->assertSet('activeTab', 'dokumen')
         ->assertSee('Dokumen Terkait')
@@ -98,7 +110,6 @@ test('procurement detail tabs switch visible content and default to negotiation 
         'status' => ProcurementRequest::STATUS_VERIFIED,
     ]);
     ProcurementRequestItem::factory()->create(['procurement_request_id' => $negotiatingRequest->id]);
-    $admin = User::factory()->admin()->create();
     $negotiatingRequest->assignSubsidiary(Subsidiary::factory()->create(), $admin);
     $negotiatingRequest->startNegotiation($admin);
 

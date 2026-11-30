@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Procurement;
 
+use App\Livewire\Procurement\Concerns\GuardsWhatsAppProcurement;
 use App\Models\ProcurementRequest;
 use App\Models\Subsidiary;
 use App\Models\User;
@@ -11,6 +12,7 @@ use Mary\Traits\Toast;
 
 class ProcurementReviewPanel extends Component
 {
+    use GuardsWhatsAppProcurement;
     use Toast;
 
     public ProcurementRequest $procurementRequest;
@@ -53,6 +55,10 @@ class ProcurementReviewPanel extends Component
     {
         $this->authorizeInternalStaff();
 
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         try {
             $this->procurementRequest->verify(auth()->user());
             $this->verifyModal = false;
@@ -66,6 +72,11 @@ class ProcurementReviewPanel extends Component
     public function requestRevision(): void
     {
         $this->authorizeInternalStaff();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate([
             'revisionReason' => ['required', 'string', 'min:5', 'max:1000'],
         ]);
@@ -84,6 +95,11 @@ class ProcurementReviewPanel extends Component
     public function reject(): void
     {
         $this->authorizeInternalStaff();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate([
             'rejectReason' => ['required', 'string', 'min:5', 'max:1000'],
         ]);
@@ -102,6 +118,10 @@ class ProcurementReviewPanel extends Component
     public function startNegotiation(): void
     {
         $this->authorizeInternalStaff();
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
 
         try {
             $this->procurementRequest->startNegotiation(auth()->user());
@@ -125,6 +145,11 @@ class ProcurementReviewPanel extends Component
     {
         $this->authorizeInternalStaff();
         abort_if($this->procurementRequest->status === ProcurementRequest::STATUS_NEGOTIATION, 403);
+
+        if (! $this->ensureWhatsAppConnected()) {
+            return;
+        }
+
         $this->validate(['subsidiaryId' => ['required', 'integer', 'exists:subsidiaries,id']]);
 
         try {

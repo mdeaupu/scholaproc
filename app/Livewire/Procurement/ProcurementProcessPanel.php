@@ -248,6 +248,10 @@ class ProcurementProcessPanel extends Component
                         'title' => $data['title'],
                     ]);
                 }
+
+                foreach ($this->procurementRequest->documents()->active()->get() as $document) {
+                    $document->void(auth()->user(), 'Perubahan pejabat penandatangan resmi.');
+                }
             });
 
             $this->signatoryModal = false;

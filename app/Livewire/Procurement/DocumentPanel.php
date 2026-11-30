@@ -70,6 +70,7 @@ class DocumentPanel extends Component
                 $document = $this->procurementRequest->documents
                     ->where('document_type', $expected['type'])
                     ->whereNotNull('issued_at')
+                    ->whereNull('voided_at')
                     ->sortByDesc('version')
                     ->first();
 
@@ -80,8 +81,14 @@ class DocumentPanel extends Component
                 ];
             });
 
+        $voidedDocuments = $this->procurementRequest->documents
+            ->whereNotNull('voided_at')
+            ->sortByDesc('voided_at')
+            ->values();
+
         return view('livewire.procurement.document-panel', [
             'documents' => $documents,
+            'voidedDocuments' => $voidedDocuments,
         ]);
     }
 

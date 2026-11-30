@@ -38,6 +38,11 @@ class ProcurementProcessingPanel extends Component
 
     public string $paymentMethod = '';
 
+    public array $paymentMethodOptions = [
+        ['id' => 'cash', 'name' => 'Cash'],
+        ['id' => 'transfer', 'name' => 'Transfer'],
+    ];
+
     public string $paymentReference = '';
 
     public string $paymentDate = '';
@@ -146,7 +151,7 @@ class ProcurementProcessingPanel extends Component
         $this->authorizeInternal();
         $this->validate([
             'paymentAmount' => ['required', 'numeric', 'gt:0'],
-            'paymentMethod' => ['required', 'string', 'max:50'],
+            'paymentMethod' => ['required', 'string', 'in:cash,transfer'],
             'paymentReference' => ['nullable', 'string', 'max:100'],
             'paymentDate' => ['required', 'date'],
         ]);

@@ -71,3 +71,21 @@
         </table>
     </div>
 </section>
+
+@if ($voidedDocuments->isNotEmpty())
+<section class="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <h3 class="mb-3 text-sm font-bold text-slate-900">Riwayat Dokumen Dibatalkan (Void)</h3>
+    <ul class="space-y-2 text-sm text-slate-700">
+        @foreach ($voidedDocuments as $voided)
+            <li class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
+                <span class="inline-flex rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700">Dibatalkan (Void)</span>
+                <span class="ml-2 font-medium">{{ $voided->document_number ?? $voided->document_type }}</span>
+                <span class="ml-2 text-xs text-slate-500">{{ $voided->voided_at?->format('d M Y H:i') }}</span>
+                @if ($voided->void_reason)
+                    <div class="mt-1 text-xs text-slate-600">Alasan: {{ $voided->void_reason }}</div>
+                @endif
+            </li>
+        @endforeach
+    </ul>
+</section>
+@endif

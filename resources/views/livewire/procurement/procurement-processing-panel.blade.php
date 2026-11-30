@@ -409,25 +409,41 @@
                             <x-mary-form wire:submit="recordPayment" class="mt-3 grid gap-3 md:grid-cols-2">
                                 <x-mary-input label="Jumlah pembayaran" type="number" min="0.01" step="0.01"
                                     wire:model="paymentAmount" />
-                                <x-mary-input label="Metode pembayaran" wire:model="paymentMethod" />
+                                <x-mary-select label="Metode pembayaran" wire:model="paymentMethod"
+                                    :options="$paymentMethodOptions" placeholder="Pilih metode pembayaran" />
                                 <x-mary-input label="Referensi pembayaran" wire:model="paymentReference" />
                                 <x-mary-input label="Tanggal pembayaran" type="date" wire:model="paymentDate" />
                                 <x-mary-button label="Catat Pembayaran" type="submit" spinner="recordPayment" />
                             </x-mary-form>
                         @elseif (!$procurementRequest->invoice->payment->confirmed_at)
-                            <p class="mt-2 text-sm">Pembayaran dicatat, belum dikonfirmasi.</p>
+                            <div class="mt-2 space-y-1 text-sm">
+                                <p>Pembayaran dicatat, belum dikonfirmasi.</p>
+                                <p>Metode: <strong>{{ \App\Models\ProcurementPayment::METHODS[$procurementRequest->invoice->payment->method] ?? $procurementRequest->invoice->payment->method }}</strong></p>
+                                @if ($procurementRequest->invoice->payment->reference)
+                                    <p>Referensi: {{ $procurementRequest->invoice->payment->reference }}</p>
+                                @endif
+                                <p>Tanggal: {{ $procurementRequest->invoice->payment->paid_at?->format('d M Y') }}</p>
+                            </div>
                             <x-mary-button label="Konfirmasi Pembayaran & Terbitkan Kuitansi"
                                 wire:click="confirmPayment" spinner="confirmPayment"
                                 class="mt-2 bg-[#0046FF] text-white" />
                         @else
-                            <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                <p class="text-sm text-green-700">Pembayaran terkonfirmasi.</p>
-                                @if (!$procurementRequest->hasIssuedDocument('receipt'))
-                                    <x-mary-button label="Terbitkan Kuitansi" icon="o-document-check"
-                                        wire:click="issueReceipt" spinner="issueReceipt"
-                                        class="bg-[#0046FF] text-white" />
+                            <div class="mt-2 space-y-1 text-sm">
+                                <p class="text-green-700">Pembayaran terkonfirmasi.</p>
+                                <p>Metode: <strong>{{ \App\Models\ProcurementPayment::METHODS[$procurementRequest->invoice->payment->method] ?? $procurementRequest->invoice->payment->method }}</strong></p>
+                                @if ($procurementRequest->invoice->payment->reference)
+                                    <p>Referensi: {{ $procurementRequest->invoice->payment->reference }}</p>
+                                @endif
+                                <p>Tanggal: {{ $procurementRequest->invoice->payment->paid_at?->format('d M Y') }}</p>
+                                @if ($procurementRequest->invoice->payment->confirmed_at)
+                                    <p>Dikonfirmasi: {{ $procurementRequest->invoice->payment->confirmed_at->format('d M Y H:i') }}</p>
                                 @endif
                             </div>
+                            @if (!$procurementRequest->hasIssuedDocument('receipt'))
+                                <x-mary-button label="Terbitkan Kuitansi" icon="o-document-check"
+                                    wire:click="issueReceipt" spinner="issueReceipt"
+                                    class="mt-2 bg-[#0046FF] text-white" />
+                            @endif
                         @endif
                     @endif
                 </x-mary-card>

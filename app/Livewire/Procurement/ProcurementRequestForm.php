@@ -301,7 +301,11 @@ class ProcurementRequestForm extends Component
             $submit ? 'Pengajuan berhasil dikirim untuk diverifikasi.' : 'Draf pengajuan berhasil disimpan.'
         );
 
-        return $this->redirectRoute('procurement.show', ['procurementRequest' => $request->id], navigate: true);
+        if ($submit) {
+            return $this->redirectRoute('procurement.show', ['procurementRequest' => $request->id], navigate: true);
+        }
+
+        return $this->redirectRoute('procurement.index', navigate: true);
     }
 
     private function draftRules(): array

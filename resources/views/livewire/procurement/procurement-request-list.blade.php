@@ -73,8 +73,10 @@
             ['key' => 'budgetYear.name', 'label' => 'Tahun Anggaran'],
             ['key' => 'total_value', 'label' => 'Total Nilai'],
             ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'w-14 text-right', 'sortable' => false],
         ];
+        if (auth()->user()->isSchool()) {
+            $procurementHeaders[] = ['key' => 'actions', 'label' => 'Aksi', 'class' => 'w-24 text-right', 'sortable' => false];
+        }
     @endphp
 
     <x-mary-card title="Daftar Pengajuan" separator shadow>
@@ -84,9 +86,10 @@
                 <span class="text-sm text-gray-400">{{ $request->id }}</span>
             @endscope
             @scope('cell_number', $request)
-                <span class="font-mono text-sm font-semibold text-[#0046FF]">
+                <a href="{{ route('procurement.show', $request->id) }}" wire:navigate
+                    class="font-mono text-sm font-semibold text-[#0046FF] hover:underline">
                     PGN-{{ $request->created_at->format('Y') }}-{{ str_pad((string) $request->id, 4, '0', STR_PAD_LEFT) }}
-                </span>
+                </a>
             @endscope
             @scope('cell_created_at', $request)
                 <span class="text-sm text-gray-600 whitespace-nowrap">
@@ -125,28 +128,18 @@
                     $deletable = auth()->user()->isSchool()
                         && $request->status === \App\Models\ProcurementRequest::STATUS_DRAFT;
                 @endphp
-                <div class="flex justify-end">
-                    <x-mary-dropdown right>
-                        <x-slot:trigger>
-                            <button type="button"
-                                class="btn btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF] hover:bg-base-200"
-                                title="Menu aksi">
-                                <x-mary-icon name="o-ellipsis-vertical" class="w-5 h-5" />
-                            </button>
-                        </x-slot:trigger>
-
-                        <x-mary-menu-item title="Detail" icon="o-eye" class="cursor-pointer"
-                            link="{{ route('procurement.show', $request->id) }}" wire:navigate />
-                        @if ($editable)
-                            <x-mary-menu-item title="Edit Pengajuan" icon="o-pencil-square" class="cursor-pointer"
-                                link="{{ route('procurement.edit', $request->id) }}" wire:navigate />
-                            @if ($deletable)
-                                <x-mary-menu-item title="Hapus Pengajuan" icon="o-trash"
-                                    class="cursor-pointer text-red-500"
-                                    wire:click="confirmDeleteDraft({{ $request->id }})" />
-                            @endif
-                        @endif
-                    </x-mary-dropdown>
+                <div class="flex justify-end gap-1">
+                    <x-mary-button icon="o-eye" link="{{ route('procurement.show', $request->id) }}" wire:navigate
+                        title="Detail" class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    @if ($editable)
+                        <x-mary-button icon="o-pencil-square" link="{{ route('procurement.edit', $request->id) }}"
+                            wire:navigate title="Edit Pengajuan"
+                            class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    @endif
+                    @if ($deletable)
+                        <x-mary-button icon="o-trash" wire:click="confirmDeleteDraft({{ $request->id }})"
+                            title="Hapus Pengajuan" class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
+                    @endif
                 </div>
             @endscope
         </x-mary-table>
@@ -156,27 +149,29 @@
         @endif
     </x-mary-card>
 
-    <x-mary-modal wire:model="confirmingDeleteDraft" title="Hapus Pengajuan" class="backdrop-blur"
-        title-class="text-[#FF8040]">
-        <div class="flex items-start gap-4">
-            <div class="shrink-0 rounded-full bg-[#FF8040]/10 p-3 text-[#FF8040]">
-                <x-mary-icon name="o-trash" class="h-7 w-7" />
+    @if (auth()->user()->isSchool())
+        <x-mary-modal wire:model="confirmingDeleteDraft" title="Hapus Pengajuan" class="backdrop-blur"
+            title-class="text-[#FF8040]">
+            <div class="flex items-start gap-4">
+                <div class="shrink-0 rounded-full bg-[#FF8040]/10 p-3 text-[#FF8040]">
+                    <x-mary-icon name="o-trash" class="h-7 w-7" />
+                </div>
+                <div>
+                    <p class="font-semibold text-black">
+                        Hapus <span class="text-[#FF8040]">"{{ $targetDraftNumber }}"</span>?
+                    </p>
+                    <p class="mt-1 text-sm leading-relaxed text-gray-500">
+                        Draf pengajuan dan rincian barangnya akan dihapus dari tampilan, tetapi tetap disimpan sebagai
+                        riwayat dan tidak dapat dipulihkan langsung.
+                    </p>
+                </div>
             </div>
-            <div>
-                <p class="font-semibold text-black">
-                    Hapus <span class="text-[#FF8040]">"{{ $targetDraftNumber }}"</span>?
-                </p>
-                <p class="mt-1 text-sm leading-relaxed text-gray-500">
-                    Draf pengajuan dan rincian barangnya akan dihapus dari tampilan, tetapi tetap disimpan sebagai
-                    riwayat dan tidak dapat dipulihkan langsung.
-                </p>
-            </div>
-        </div>
-        <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('confirmingDeleteDraft', false)"
-                class="btn-ghost text-black" />
-            <x-mary-button label="Ya, Hapus" wire:click="deleteConfirmed" wire:loading.attr="disabled"
-                spinner="deleteConfirmed" class="border-none bg-[#FF8040] text-white" />
-        </x-slot:actions>
-    </x-mary-modal>
+            <x-slot:actions>
+                <x-mary-button label="Batal" wire:click="$set('confirmingDeleteDraft', false)"
+                    class="btn-ghost text-black" />
+                <x-mary-button label="Ya, Hapus" wire:click="deleteConfirmed" wire:loading.attr="disabled"
+                    spinner="deleteConfirmed" class="border-none bg-[#FF8040] text-white" />
+            </x-slot:actions>
+        </x-mary-modal>
+    @endif
 </div>

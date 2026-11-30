@@ -99,13 +99,14 @@
                                 class="rounded-xl border border-gray-100 bg-gray-50 p-4">
                                 <div class="mb-3 flex items-center justify-between">
                                     <p class="text-sm font-semibold text-gray-700">Barang {{ $index + 1 }}</p>
-                                    <button type="button" wire:click="removeItem({{ $index }})"
-                                        @disabled(count($items) <= 1)
-                                        class="btn btn-ghost btn-xs text-red-500 disabled:cursor-not-allowed disabled:opacity-40"
-                                        title="Hapus barang">
-                                        <x-mary-icon name="o-trash" class="h-4 w-4" />
-                                        Hapus
-                                    </button>
+                                    @if (count($items) > 1)
+                                        <button type="button" wire:click="removeItem({{ $index }})"
+                                            class="btn btn-ghost btn-xs text-red-500 hover:bg-red-50"
+                                            title="Hapus barang">
+                                            <x-mary-icon name="o-trash" class="h-4 w-4" />
+                                            Hapus
+                                        </button>
+                                    @endif
                                 </div>
                                 <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
                                     <div class="md:col-span-5">
@@ -242,16 +243,30 @@
                         </dl>
                     </div>
 
+                    @php
+                        $isRevision = $isEdit && $procurement?->status === \App\Models\ProcurementRequest::STATUS_NEEDS_REVISION;
+                    @endphp
                     <div class="rounded-xl border border-blue-100 bg-blue-50 p-4 text-xs text-blue-800">
                         <div class="mb-2 flex items-center gap-2 font-bold">
                             <x-mary-icon name="o-information-circle" class="h-4 w-4" />
-                            Perlu Diperhatikan
+                            {{ $isRevision ? 'Perbaiki Sesuai Catatan Revisi' : 'Perlu Diperhatikan' }}
                         </div>
-                        <ul class="list-disc space-y-1 pl-5 leading-relaxed">
-                            <li>Pastikan data dan jumlah barang sudah benar sebelum dikirim.</li>
-                            <li>Pengajuan yang dikirim akan diverifikasi oleh Admin CV.</li>
-                            <li>Status dapat dipantau melalui menu Daftar Pengajuan.</li>
-                        </ul>
+                        @if ($isRevision)
+                            <ul class="list-disc space-y-1 pl-5 leading-relaxed">
+                                <li>Perbaiki rincian item barang dan catatan sesuai hasil verifikasi Admin.</li>
+                                <li>Tekan <span class="font-semibold">Kirim Revisi</span> setelah data diperbarui agar
+                                    ditinjau kembali.</li>
+                                <li>Perubahan revisi akan tercatat sebagai riwayat pada pengajuan ini.</li>
+                            </ul>
+                        @else
+                            <ul class="list-disc space-y-1 pl-5 leading-relaxed">
+                                <li>Lengkapi Kategori Paket, Tahun Anggaran, Sumber Dana, dan minimal 1 item barang.
+                                </li>
+                                <li><span class="font-semibold">Simpan Draf</span> untuk menyimpan sementara,
+                                    <span class="font-semibold">Kirim Pengajuan</span> untuk diverifikasi Admin.</li>
+                                <li>Draf masih dapat diubah atau dihapus sebelum dikirimkan.</li>
+                            </ul>
+                        @endif
                     </div>
                 </x-mary-card>
             </aside>

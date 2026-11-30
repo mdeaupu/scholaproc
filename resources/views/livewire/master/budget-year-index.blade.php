@@ -75,27 +75,20 @@
                 @endif
             @endscope
             @scope('cell_actions', $year)
-                <div class="flex justify-end">
-                    <x-mary-dropdown right>
-                        <x-slot:trigger>
-                            <button type="button"
-                                class="btn btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF] hover:bg-base-200"
-                                title="Menu aksi">
-                                <x-mary-icon name="o-ellipsis-vertical" class="w-5 h-5" />
-                            </button>
-                        </x-slot:trigger>
-
-                        <x-mary-menu-item title="Edit Tahun Anggaran" icon="o-pencil-square" class="cursor-pointer"
-                            wire:click="openModal({{ $year->id }})" />
-                        @if (!$year->is_active)
-                            <x-mary-menu-item title="Jadikan Aktif" icon="o-check-circle" class="cursor-pointer"
-                                wire:click="activateYear({{ $year->id }})"
-                                wire:confirm="Aktifkan tahun ini? Tahun anggaran lain akan otomatis dinonaktifkan." />
-                        @endif
-                        <x-mary-menu-item title="Hapus" icon="o-trash" class="cursor-pointer text-red-500"
-                            wire:click="delete({{ $year->id }})"
-                            wire:confirm="Yakin ingin menghapus tahun anggaran ini?" />
-                    </x-mary-dropdown>
+                <div class="flex items-center justify-end gap-1.5">
+                    <x-mary-button icon="o-pencil-square" title="Edit Tahun Anggaran"
+                        wire:click="openModal({{ $year->id }})"
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    @if (!$year->is_active)
+                        <x-mary-button title="Jadikan Aktif" icon="o-check-circle"
+                            wire:click="activateYear({{ $year->id }})"
+                            wire:confirm="Aktifkan tahun ini? Tahun anggaran lain akan otomatis dinonaktifkan."
+                            class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    @endif
+                    <x-mary-button title="Hapus" icon="o-trash"
+                        wire:click="delete({{ $year->id }})"
+                        wire:confirm="Yakin ingin menghapus tahun anggaran ini?"
+                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>
             @endscope
         </x-mary-table>

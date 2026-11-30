@@ -70,23 +70,16 @@
                 @endif
             @endscope
             @scope('cell_actions', $unit)
-                <div class="flex justify-end">
-                    <x-mary-dropdown right>
-                        <x-slot:trigger>
-                            <button type="button"
-                                class="btn btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF] hover:bg-base-200"
-                                title="Menu aksi">
-                                <x-mary-icon name="o-ellipsis-vertical" class="w-5 h-5" />
-                            </button>
-                        </x-slot:trigger>
-
-                        <x-mary-menu-item title="Edit Satuan" icon="o-pencil-square" class="cursor-pointer"
-                            wire:click="openModal({{ $unit->id }})" />
-                        <x-mary-menu-item :title="$unit->is_active ? 'Nonaktifkan' : 'Aktifkan'" :icon="$unit->is_active ? 'o-eye-slash' : 'o-eye'" class="cursor-pointer"
-                            wire:click="toggleActive({{ $unit->id }})" />
-                        <x-mary-menu-item title="Hapus" icon="o-trash" class="cursor-pointer text-red-500"
-                            wire:click="delete({{ $unit->id }})" wire:confirm="Yakin ingin menghapus satuan ini?" />
-                    </x-mary-dropdown>
+                <div class="flex items-center justify-end gap-1.5">
+                    <x-mary-button icon="o-pencil-square" title="Edit Satuan"
+                        wire:click="openModal({{ $unit->id }})"
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    <x-mary-button :title="$unit->is_active ? 'Nonaktifkan' : 'Aktifkan'" :icon="$unit->is_active ? 'o-eye-slash' : 'o-eye'"
+                        wire:click="toggleActive({{ $unit->id }})"
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    <x-mary-button title="Hapus" icon="o-trash"
+                        wire:click="delete({{ $unit->id }})" wire:confirm="Yakin ingin menghapus satuan ini?"
+                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>
             @endscope
         </x-mary-table>

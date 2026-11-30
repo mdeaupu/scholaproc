@@ -25,9 +25,9 @@
             <div class="lg:col-span-2 space-y-5">
                 <x-mary-card title="Identitas Wajib" separator shadow>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <x-mary-input label="Nama Anak Perusahaan" wire:model="name"
+                        <x-mary-input label="Nama Anak Perusahaan" wire:model.live.debounce.250ms="name"
                             placeholder="Nama sesuai identitas hukum" :required="true" />
-                        <x-mary-input label="NPWP" wire:model="npwp"
+                        <x-mary-input label="NPWP" wire:model.live.debounce.250ms="npwp"
                             placeholder="Nomor Pokok Wajib Pajak" :required="true"
                             hint="NPWP harus unik." />
                         <x-mary-input label="Nama Direktur" wire:model="director_name"
@@ -51,12 +51,12 @@
                 <x-mary-card title="Informasi untuk Dokumen Resmi" separator shadow>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <x-mary-input label="NIB" wire:model="nib" placeholder="Opsional" />
-                        <x-mary-input label="Telepon" wire:model="phone" placeholder="Nomor kontak" />
-                        <x-mary-input label="Email" wire:model="email" type="email" placeholder="Email resmi" />
+                        <x-mary-input label="Telepon" wire:model.live.debounce.250ms="phone" placeholder="Nomor kontak" />
+                        <x-mary-input label="Email" wire:model.live.debounce.250ms="email" type="email" placeholder="Email resmi" />
                         <x-mary-input label="Nama narahubung" wire:model="pic_name" placeholder="Opsional" />
                     </div>
                     <div class="mt-4">
-                        <x-mary-textarea label="Alamat" wire:model="address" rows="3"
+                        <x-mary-textarea label="Alamat" wire:model.live.debounce.250ms="address" rows="3"
                             placeholder="Alamat resmi Anak Perusahaan" />
                     </div>
                 </x-mary-card>

@@ -54,13 +54,14 @@
                 <span class="text-sm text-gray-400">{{ $school->row_no }}</span>
             @endscope
             @scope('cell_name', $school)
-                <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" wire:click="show({{ $school->id }})" title="Lihat Detail"
+                    class="flex items-center gap-2.5 min-w-0 text-left hover:text-[#0046FF] transition-colors">
                     <span
                         class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
                         <x-mary-icon name="o-building-library" class="w-4 h-4" />
                     </span>
                     <span class="font-semibold text-gray-900 truncate" title="{{ $school->name }}">{{ $school->name }}</span>
-                </div>
+                </button>
             @endscope
             @scope('cell_npsn', $school)
                 <span class="font-mono text-sm font-semibold text-gray-700">{{ $school->npsn }}</span>
@@ -80,23 +81,13 @@
                 <span class="text-sm text-gray-600">{{ optional($school->created_at)->format('d M Y') }}</span>
             @endscope
             @scope('cell_actions', $school)
-                <div class="flex justify-end">
-                    <x-mary-dropdown right>
-                        <x-slot:trigger>
-                            <button type="button" class="btn btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF] hover:bg-base-200"
-                                title="Menu aksi">
-                                <x-mary-icon name="o-ellipsis-vertical" class="w-5 h-5" />
-                            </button>
-                        </x-slot:trigger>
-
-                        <x-mary-menu-item title="Detail" icon="o-eye" class="cursor-pointer"
-                            wire:click="show({{ $school->id }})" />
-                        <x-mary-menu-item title="Edit Data" icon="o-pencil-square" class="cursor-pointer"
-                            route="schools.edit" :route-params="[$school->id]" />
-                        <x-mary-menu-item title="Hapus (Soft Delete)" icon="o-trash"
-                            class="cursor-pointer text-red-500"
-                            wire:click="confirmDestroy({{ $school->id }}, '{{ addslashes($school->name) }}')" />
-                    </x-mary-dropdown>
+                <div class="flex items-center justify-end gap-1.5">
+                    <x-mary-button icon="o-pencil-square" title="Edit Data"
+                        link="{{ route('schools.edit', $school->id) }}" wire:navigate
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    <x-mary-button icon="o-trash" title="Hapus (Soft Delete)"
+                        wire:click="confirmDestroy({{ $school->id }}, '{{ addslashes($school->name) }}')"
+                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>
             @endscope
         </x-mary-table>

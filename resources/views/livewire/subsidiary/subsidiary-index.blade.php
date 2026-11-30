@@ -58,15 +58,14 @@
                 <span class="text-sm text-gray-400">{{ $subsidiary->row_no }}</span>
             @endscope
             @scope('cell_name', $subsidiary)
-                <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" wire:click="show({{ $subsidiary->id }})" title="Lihat Detail"
+                    class="flex items-center gap-2.5 min-w-0 text-left hover:text-[#0046FF] transition-colors">
                     <span
                         class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
                         <x-mary-icon name="o-building-library" class="w-4 h-4" />
                     </span>
-                    <span class="font-semibold text-gray-900 truncate" title="{{ $subsidiary->name }}">
-                        {{ $subsidiary->name }}
-                    </span>
-                </div>
+                    <span class="font-semibold text-gray-900 truncate" title="{{ $subsidiary->name }}">{{ $subsidiary->name }}</span>
+                </button>
             @endscope
             @scope('cell_npwp', $subsidiary)
                 <span class="font-mono text-sm font-semibold text-gray-700">{{ $subsidiary->npwp }}</span>
@@ -82,22 +81,13 @@
                 @endif
             @endscope
             @scope('cell_actions', $subsidiary)
-                <div class="flex justify-end">
-                    <x-mary-dropdown right>
-                        <x-slot:trigger>
-                            <button type="button"
-                                class="btn btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]"
-                                title="Menu aksi">
-                                <x-mary-icon name="o-ellipsis-vertical" class="w-5 h-5" />
-                            </button>
-                        </x-slot:trigger>
-                        <x-mary-menu-item title="Detail" icon="o-eye" class="cursor-pointer"
-                            wire:click="show({{ $subsidiary->id }})" />
-                        <x-mary-menu-item title="Edit data" icon="o-pencil-square"
-                            link="{{ route('superadmin.subsidiaries.edit', $subsidiary->id) }}" />
-                        <x-mary-menu-item title="Hapus" icon="o-trash" class="cursor-pointer text-red-500"
-                            wire:click="confirmDestroy({{ $subsidiary->id }})" />
-                    </x-mary-dropdown>
+                <div class="flex items-center justify-end gap-1.5">
+                    <x-mary-button icon="o-pencil-square" title="Edit data"
+                        link="{{ route('superadmin.subsidiaries.edit', $subsidiary->id) }}" wire:navigate
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    <x-mary-button icon="o-trash" title="Hapus"
+                        wire:click="confirmDestroy({{ $subsidiary->id }})"
+                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>
             @endscope
         </x-mary-table>

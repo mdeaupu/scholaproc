@@ -29,7 +29,7 @@
                         <h3 class="font-bold text-[#0046FF]">Informasi Dasar Sekolah</h3>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <x-mary-input label="Nama Sekolah" wire:model="name" placeholder="Contoh: SMAN 1 Cianjur"
+                        <x-mary-input label="Nama Sekolah" wire:model.live.debounce.250ms="name" placeholder="Contoh: SMAN 1 Cianjur"
                             :required="true" />
                         <x-mary-input label="NPSN" wire:model="npsn" placeholder="Contoh: 10203040"
                             :required="true" :disabled="$isEdit" hint="8 digit nomor pokok sekolah nasional" />
@@ -39,23 +39,24 @@
                             <x-mary-select label="Status Sekolah dan Akses Login" wire:model="status" :required="true" :options="[
                                 ['id' => 'active', 'name' => 'Aktif'],
                                 ['id' => 'suspended', 'name' => 'Nonaktif'],
-                            ]" hint="Nonaktif: sekolah tidak dapat mengajukan pengadaan dan akun admin sekolah tidak bisa login." />
-                            <x-mary-input label="Email Sekolah" wire:model="email" type="email"
+                            ]" hint="Nonaktif: sekolah tidak dapat mengajukan pengadaan dan akun admin sekolah tidak bisa login."
+                                class="text-slate-900 [color-scheme:light] [&>option]:bg-white [&>option]:text-slate-900" />
+                            <x-mary-input label="Email Sekolah" wire:model.live.debounce.250ms="email" type="email"
                                 placeholder="info@sekolah.sch.id" />
                         </div>
                     @else
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                            <x-mary-input label="Email Sekolah" wire:model="email" type="email"
+                            <x-mary-input label="Email Sekolah" wire:model.live.debounce.250ms="email" type="email"
                                 placeholder="info@sekolah.sch.id" />
                         </div>
                     @endunless
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                        <x-mary-input label="Telepon Sekolah" wire:model="phone_number"
+                        <x-mary-input label="Telepon Sekolah" wire:model.live.debounce.250ms="phone_number"
                             placeholder="(0263) xxxxxxx" :required="true" />
                         <x-mary-input label="Kode Pos" wire:model="postal_code" placeholder="432xx" />
                     </div>
                     <div class="mt-4">
-                        <x-mary-textarea label="Alamat Sekolah" wire:model="address"
+                        <x-mary-textarea label="Alamat Sekolah" wire:model.live.debounce.250ms="address"
                             placeholder="Jalan, RT/RW, Kecamatan, Kota/Kabupaten..." rows="3" :required="true" />
                     </div>
                 </x-mary-card>
@@ -164,11 +165,11 @@
                         <div class="border-b-4 border-double border-black mt-1"></div>
                     </div>
                     <div class="space-y-4">
-                        <x-mary-input label="Baris 1 — Pusat / Kementerian" wire:model="kop_pusat"
+                        <x-mary-input label="Baris 1 — Pusat / Kementerian" wire:model.live.debounce.250ms="kop_pusat"
                             placeholder="Pemerintah Provinsi Jawa Barat" :required="true" />
-                        <x-mary-input label="Baris 2 — Dinas / Instansi" wire:model="kop_provinsi"
+                        <x-mary-input label="Baris 2 — Dinas / Instansi" wire:model.live.debounce.250ms="kop_provinsi"
                             placeholder="Dinas Pendidikan" :required="true" />
-                        <x-mary-input label="Baris 3 — Sub Wilayah" wire:model="kop_sub_wilayah"
+                        <x-mary-input label="Baris 3 — Sub Wilayah" wire:model.live.debounce.250ms="kop_sub_wilayah"
                             placeholder="Cabang Dinas ..." hint="Kosongkan jika tidak ada" />
                     </div>
                 </x-mary-card>
@@ -185,7 +186,8 @@
                         pengadaan.</p>
                     <x-mary-select wire:model="funding_source_ids" :options="$fundingSources->toArray()"
                         option-value="id" option-label="name" placeholder="Pilih sumber dana..." multiple
-                        label="Sumber Dana Boleh" icon="o-banknotes" />
+                        label="Sumber Dana Boleh" icon="o-banknotes"
+                        class="text-slate-900 [color-scheme:light] [&>option]:bg-white [&>option]:text-slate-900" />
                     <div class="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-600 flex gap-2">
                         <x-mary-icon name="o-information-circle" class="w-4 h-4 text-[#0046FF] shrink-0 mt-0.5" />
                         <span>Kosongkan semua pilihan jika sekolah boleh memakai <strong>semua</strong> sumber dana

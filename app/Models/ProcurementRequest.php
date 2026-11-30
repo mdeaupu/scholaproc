@@ -597,11 +597,11 @@ class ProcurementRequest extends Model
     public function scopeInPeriod(Builder $query, $from = null, $to = null): Builder
     {
         if ($from !== null && $from !== '') {
-            $query->whereDate('created_at', '>=', $from);
+            $query->whereDate('procurement_requests.created_at', '>=', $from);
         }
 
         if ($to !== null && $to !== '') {
-            $query->whereDate('created_at', '<=', $to);
+            $query->whereDate('procurement_requests.created_at', '<=', $to);
         }
 
         return $query;

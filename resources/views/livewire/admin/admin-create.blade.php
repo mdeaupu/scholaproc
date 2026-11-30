@@ -26,10 +26,16 @@
                     <h2 class="font-bold text-gray-900 mb-5">Informasi Akun</h2>
 
                     <div class="space-y-4">
-                        <x-mary-file label="Foto Profil" wire:model="photo" accept="image/png,image/jpeg"
-                            hint="Format JPG, PNG. Maks. 2MB" />
+                        <div class="flex items-center gap-4">
+                            <x-mary-avatar :image="$this->avatarUrl ?? ''" :placeholder="$this->initials" :title="$name ?: 'Admin Baru'"
+                                class="!w-20 !h-20 !bg-[#64748B] text-white shrink-0" />
+                            <div class="flex-1">
+                                <x-mary-file label="Foto Profil" wire:model="photo" accept="image/png,image/jpeg"
+                                    hint="Format JPG, PNG. Maks. 2MB" />
+                            </div>
+                        </div>
 
-                        <x-mary-input label="Nama Lengkap" wire:model="name" :required="true"
+                        <x-mary-input label="Nama Lengkap" wire:model.live.debounce.250ms="name" :required="true"
                             placeholder="Contoh: Budi Santoso" icon="o-user" />
 
                         <x-mary-input label="Email" wire:model="email" type="email"

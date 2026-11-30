@@ -89,6 +89,7 @@ class AdminIndex extends Component
             ->when($this->filterStatus === 'suspended', function ($query) {
                 $query->where('status', 'suspended');
             })
+            ->withCount(['histories', 'negotiations', 'verifiedRequests', 'verificationFiles'])
             ->latest()
             ->paginate(10);
 
@@ -106,6 +107,12 @@ class AdminIndex extends Component
             $admins->getCollection()->each(function (User $admin, int $index) use ($admins, $lastActivities) {
                 $admin->setAttribute('row_no', $admins->firstItem() + $index);
                 $admin->setAttribute('last_activity', $lastActivities[$admin->id] ?? null);
+                $hasTransactions = ($admin->histories_count
+                    + $admin->negotiations_count
+                    + $admin->verified_requests_count
+                    + $admin->verification_files_count) > 0;
+
+                $admin->setAttribute('can_delete', ! $hasTransactions && $admin->id !== auth()->id());
             });
         }
 

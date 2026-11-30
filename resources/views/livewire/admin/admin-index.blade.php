@@ -89,10 +89,14 @@
                         mb_substr($nameParts[0] ?? '', 0, 1) . mb_substr($nameParts[1] ?? '', 0, 1),
                     );
                 @endphp
-                <x-mary-avatar :image="$admin->avatar_path
-                    ? \Illuminate\Support\Facades\Storage::disk('public')->url($admin->avatar_path)
-                    : ''" :placeholder="$initials" :title="$admin->name" subtitle="Admin"
-                    class="!w-9 !h-9 !bg-[#64748B] text-white" />
+                <button type="button" wire:click="show({{ $admin->id }})" title="Lihat Detail"
+                    class="flex items-center gap-3 min-w-0 text-left hover:text-[#0046FF] transition-colors">
+                    <x-mary-avatar :image="$admin->avatar_path
+                        ? \Illuminate\Support\Facades\Storage::disk('public')->url($admin->avatar_path)
+                        : ''" :placeholder="$initials" :title="$admin->name" subtitle="Admin"
+                        class="!w-9 !h-9 !bg-[#64748B] text-white shrink-0" />
+                    <span class="font-semibold text-gray-900 truncate" title="{{ $admin->name }}">{{ $admin->name }}</span>
+                </button>
             @endscope
             @scope('cell_username', $admin)
                 <span class="font-mono text-sm text-gray-600">{{ $admin->username }}</span>
@@ -117,24 +121,15 @@
                 @endif
             @endscope
             @scope('cell_actions', $admin)
-                <div class="flex justify-end">
-                    <x-mary-dropdown right>
-                        <x-slot:trigger>
-                            <button type="button"
-                                class="btn btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF] hover:bg-base-200"
-                                title="Menu aksi">
-                                <x-mary-icon name="o-ellipsis-vertical" class="w-5 h-5" />
-                            </button>
-                        </x-slot:trigger>
-
-                        <x-mary-menu-item title="Lihat Detail" icon="o-eye" class="cursor-pointer"
-                            wire:click="show({{ $admin->id }})" />
-                        <x-mary-menu-item title="Edit Data" icon="o-pencil-square" route="admins.edit" :route-params="['user' => $admin->id]" />
-                        @can('delete', $admin)
-                            <x-mary-menu-item title="Hapus" icon="o-trash" class="cursor-pointer text-red-500"
-                                wire:click="confirmDestroy({{ $admin->id }})" />
-                        @endcan
-                    </x-mary-dropdown>
+                <div class="flex items-center justify-end gap-1.5">
+                    <x-mary-button icon="o-pencil-square" title="Edit Data"
+                        link="{{ route('admins.edit', ['user' => $admin->id]) }}" wire:navigate
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                    @if ($admin->can_delete)
+                        <x-mary-button icon="o-trash" title="Hapus"
+                            wire:click="confirmDestroy({{ $admin->id }})"
+                            class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
+                    @endif
                 </div>
             @endscope
         </x-mary-table>

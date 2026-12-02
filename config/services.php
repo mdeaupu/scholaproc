@@ -36,6 +36,7 @@ return [
     ],
 
     'waha' => [
+        'enabled' => env('WAHA_ENABLED', true),
         'enforce_for_procurement' => env('WAHA_ENFORCE_FOR_PROCUREMENT', true),
     ],
 

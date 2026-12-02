@@ -622,8 +622,64 @@ class DocumentGenerationService
             throw new LogicException('Berkas kop surat pada snapshot kosong.');
         }
 
+        $mimeType = $disk->mimeType($path);
+
+        if (strlen($contents) > 200 * 1024 && function_exists('imagecreatefromstring')) {
+            $img = imagecreatefromstring($contents);
+
+            if ($img !== false) {
+                if (imagesx($img) > 1200) {
+                    $img = imagescale($img, 1200, -1);
+                }
+
+                if ($mimeType === 'image/jpeg') {
+                    ob_start();
+                    imagejpeg($img, null, 82);
+                    $compressed = ob_get_clean();
+                    imagedestroy($img);
+
+                    if ($compressed !== false) {
+                        $contents = $compressed;
+                        $mimeType = 'image/jpeg';
+                    }
+                } elseif ($mimeType === 'image/png') {
+                    $width = imagesx($img);
+                    $height = imagesy($img);
+
+                    imagealphablending($img, false);
+                    imagesavealpha($img, true);
+
+                    ob_start();
+                    imagepng($img, null, 7);
+                    $pngCompressed = ob_get_clean();
+
+                    if ($pngCompressed !== false && strlen($pngCompressed) <= 350 * 1024) {
+                        $contents = $pngCompressed;
+                        $mimeType = 'image/png';
+                        imagedestroy($img);
+                    } else {
+                        $white = imagecreatetruecolor($width, $height);
+                        $bg = imagecolorallocate($white, 255, 255, 255);
+                        imagefill($white, 0, 0, $bg);
+                        imagecopy($white, $img, 0, 0, 0, 0, $width, $height);
+                        imagedestroy($img);
+
+                        ob_start();
+                        imagejpeg($white, null, 82);
+                        $jpegCompressed = ob_get_clean();
+                        imagedestroy($white);
+
+                        if ($jpegCompressed !== false) {
+                            $contents = $jpegCompressed;
+                            $mimeType = 'image/jpeg';
+                        }
+                    }
+                }
+            }
+        }
+
         $identity['letterhead_base64'] = base64_encode($contents);
-        $identity['letterhead_mime_type'] = $disk->mimeType($path);
+        $identity['letterhead_mime_type'] = $mimeType;
 
         return $identity;
     }

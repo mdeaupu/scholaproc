@@ -160,6 +160,8 @@ class VerificationPanel extends Component
             $this->documentNotes = '';
             $this->loadFiles();
             $this->success('Dokumen bertanda tangan berhasil diunggah.');
+
+            $this->dispatch('advance-tab', tab: 'dokumen');
         } catch (ValidationException $exception) {
             $this->error(collect($exception->errors())->flatten()->first() ?? 'File dokumen tidak valid.');
         } catch (Exception $exception) {
@@ -224,6 +226,8 @@ class VerificationPanel extends Component
             $this->loadFiles();
             $this->showConfirmModal = false;
             $this->success('Barang telah berhasil diverifikasi diterima.');
+
+            $this->dispatch('scroll-to-bast');
         } catch (Exception $e) {
             $this->error($e->getMessage());
         }

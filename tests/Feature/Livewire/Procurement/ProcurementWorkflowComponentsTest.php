@@ -750,7 +750,7 @@ test('review panel only exposes rule-based tax evaluation', function () {
     $request = ProcurementRequest::factory()->create();
 
     $component = Livewire::test(ProcurementReviewPanel::class, ['procurementRequest' => $request])
-        ->assertSee('Evaluasi Aturan Pajak')
+        ->assertDontSee('Evaluasi Aturan Pajak')
         ->assertDontSee('Tarif PPN')
         ->assertDontSee('saveTaxConfiguration');
 

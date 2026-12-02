@@ -29,6 +29,10 @@ class WhatsAppService
 
     public function send(string $phone, string $message): array
     {
+        if (! config('services.waha.enabled', true)) {
+            return ['success' => true, 'error' => null];
+        }
+
         $phone = $this->formatPhoneNumber($phone);
 
         $limiterKey = 'whatsapp-sends';
@@ -100,8 +104,12 @@ class WhatsAppService
 
     public function isAvailable(): bool
     {
+        if (! config('services.waha.enabled', true)) {
+            return false;
+        }
+
         try {
-            $response = Http::timeout(5)
+            $response = Http::connectTimeout(2)->timeout(3)
                 ->withHeaders([
                     'X-API-KEY' => $this->apiKey,
                 ])

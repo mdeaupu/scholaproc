@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\ProcurementUpdated;
 use App\Models\ProcurementDelivery;
 use App\Models\ProcurementInvoice;
 use App\Models\ProcurementPayment;
@@ -123,10 +124,6 @@ class ProcurementProcessingService
             $request->recordHistory($actor, $request->status, 'Pengiriman dicatat: '.$date);
             activity()->performedOn($request)->causedBy($actor)->withProperties(['delivery_id' => $delivery->id])->log('Pengiriman barang dicatat');
 
-            return $delivery->load('items');
-        });
-
-        DB::afterCommit(function () use ($request, $actor, $delivery): void {
             try {
                 app(NotificationService::class)->notify($request, 'delivery_recorded', [
                     'delivery_id' => $delivery->id,
@@ -138,6 +135,23 @@ class ProcurementProcessingService
                     'error' => $e->getMessage(),
                 ]);
             }
+
+            try {
+                ProcurementUpdated::dispatch(
+                    procurementId: $request->id,
+                    schoolId: $request->school_id,
+                    status: $request->status,
+                    eventAction: 'delivery_recorded',
+                    updatedBy: $actor->id,
+                );
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim broadcast pengiriman dicatat', [
+                    'request_id' => $request->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            return $delivery->load('items');
         });
     }
 
@@ -203,10 +217,6 @@ class ProcurementProcessingService
             $request->recordHistory($actor, $request->status, 'Penerimaan barang dicatat sebagai draf; belum diverifikasi.');
             activity()->performedOn($request)->causedBy($actor)->withProperties(['receipt_id' => $receipt->id])->log('Penerimaan barang dicatat (draft)');
 
-            return $receipt->load('items');
-        });
-
-        DB::afterCommit(function () use ($request, $actor, $receipt): void {
             try {
                 $hasIssues = $receipt->items()->where('condition', '!=', 'good')->exists();
                 $isPartial = ! $request->allQuantitiesReceived();
@@ -216,12 +226,21 @@ class ProcurementProcessingService
                     'has_issues' => $hasIssues,
                     'is_partial' => $isPartial,
                 ], $actor);
+                ProcurementUpdated::dispatch(
+                    procurementId: $request->id,
+                    schoolId: $request->school_id,
+                    status: $request->status,
+                    eventAction: 'receipt_recorded',
+                    updatedBy: $actor->id,
+                );
             } catch (\Throwable $e) {
                 \Log::warning('Gagal mengirim notifikasi penerimaan dicatat', [
                     'request_id' => $request->id,
                     'error' => $e->getMessage(),
                 ]);
             }
+
+            return $receipt->load('items');
         });
     }
 
@@ -350,19 +369,24 @@ class ProcurementProcessingService
             activity()->performedOn($request)->causedBy($actor)->withProperties(['receipt_item_id' => $item->id])->log('Tindak lanjut penerimaan diselesaikan');
         });
 
-        DB::afterCommit(function () use ($request, $actor, $item, $resolution): void {
-            try {
-                app(NotificationService::class)->notify($request, 'receipt_issue_resolved', [
-                    'receipt_item_id' => $item->id,
-                    'resolution' => $resolution,
-                ], $actor);
-            } catch (\Throwable $e) {
-                \Log::warning('Gagal mengirim notifikasi kendala diselesaikan', [
-                    'request_id' => $request->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
-        });
+        try {
+            app(NotificationService::class)->notify($request, 'receipt_issue_resolved', [
+                'receipt_item_id' => $item->id,
+                'resolution' => $resolution,
+            ], $actor);
+            ProcurementUpdated::dispatch(
+                procurementId: $request->id,
+                schoolId: $request->school_id,
+                status: $request->status,
+                eventAction: 'issue_resolved',
+                updatedBy: $actor->id,
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Gagal mengirim notifikasi kendala diselesaikan', [
+                'request_id' => $request->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function voidReceipt(ProcurementReceipt $receipt, User $actor, string $reason): void

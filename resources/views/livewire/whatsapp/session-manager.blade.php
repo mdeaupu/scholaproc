@@ -223,7 +223,7 @@
                 @endif
             </div>
 
-            {{-- Card 2: Informasi --}}
+            {{-- Card 3: Informasi --}}
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
                 <div class="flex items-center gap-2.5 mb-3.5">
                     <x-mary-icon name="o-information-circle" class="w-5 h-5 text-blue-900" />

@@ -79,3 +79,56 @@ test('document is voided and re-issued with new version after subsidiary correct
         ->and($newDocument->issued_at)->not->toBeNull()
         ->and(data_get($newDocument->subsidiary_snapshot, 'name'))->toBe($subsidiaryB->name);
 });
+
+test('issue planning document with large letterhead image compresses snapshot', function () {
+    Storage::fake('public');
+
+    $largeImage = imagecreatetruecolor(2400, 800);
+    for ($x = 0; $x < 2400; $x++) {
+        for ($y = 0; $y < 800; $y++) {
+            imagesetpixel($largeImage, $x, $y, imagecolorallocate($largeImage, rand(0, 255), rand(0, 255), rand(0, 255)));
+        }
+    }
+    ob_start();
+    imagepng($largeImage, null, 7);
+    $largeContents = ob_get_clean();
+    imagedestroy($largeImage);
+
+    expect(strlen($largeContents))->toBeGreaterThan(200 * 1024);
+
+    Storage::disk('public')->put('letterheads/large.png', $largeContents);
+
+    $subsidiary = Subsidiary::factory()->create([
+        'letterhead_path' => 'letterheads/large.png',
+    ]);
+
+    $actor = User::factory()->admin()->create();
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_VERIFIED,
+        'subsidiary_id' => $subsidiary->id,
+        'subsidiary_assigned_by' => $actor->id,
+        'subsidiary_assigned_at' => now(),
+    ]);
+
+    ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $request->id,
+        'quantity' => 1,
+        'official_price' => 1000,
+    ]);
+    $request->lockTotals();
+    $request->update(['status' => ProcurementRequest::STATUS_PRICE_AGREED]);
+
+    $document = app(DocumentGenerationService::class)->issue($request, 'planning', $actor);
+
+    expect($document->issued_at)->not->toBeNull();
+
+    $base64 = data_get($document->document_snapshot, 'subsidiary.letterhead_base64');
+    expect($base64)->not->toBeNull();
+    expect(base64_decode($base64))->not->toBeFalse();
+
+    $decoded = base64_decode($base64);
+    expect(strlen($decoded))->toBeLessThan(strlen($largeContents));
+
+    $mimeType = data_get($document->document_snapshot, 'subsidiary.letterhead_mime_type');
+    expect(in_array($mimeType, ['image/png', 'image/jpeg'], true))->toBeTrue();
+});

@@ -2,7 +2,9 @@
 
 namespace App\Observers;
 
+use App\Events\ProcurementUpdated;
 use App\Models\ProcurementNegotiation;
+use Illuminate\Support\Facades\Log;
 
 class ProcurementNegotiationObserver
 {
@@ -24,6 +26,8 @@ class ProcurementNegotiationObserver
                 $negotiation
             );
         }
+
+        $this->broadcastNegotiation($negotiation, 'negotiation_offer');
     }
 
     public function updated(ProcurementNegotiation $negotiation): void
@@ -49,6 +53,32 @@ class ProcurementNegotiationObserver
                     $action
                 );
             }
+
+            $this->broadcastNegotiation($negotiation, 'negotiation_settled');
+        }
+    }
+
+    private function broadcastNegotiation(ProcurementNegotiation $negotiation, string $eventAction): void
+    {
+        $procurementRequest = $negotiation->procurementRequestItem->procurementRequest;
+
+        if (! $procurementRequest) {
+            return;
+        }
+
+        try {
+            \App\Events\ProcurementUpdated::dispatch(
+                procurementId: $procurementRequest->id,
+                schoolId: $procurementRequest->school_id,
+                status: $procurementRequest->status,
+                eventAction: $eventAction,
+                updatedBy: $negotiation->user_id,
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Gagal mengirim broadcast negosiasi', [
+                'request_id' => $procurementRequest->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

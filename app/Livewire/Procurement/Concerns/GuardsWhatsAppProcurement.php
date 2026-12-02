@@ -13,7 +13,7 @@ trait GuardsWhatsAppProcurement
      */
     protected function ensureWhatsAppConnected(): bool
     {
-        if (! config('services.waha.enforce_for_procurement', true)) {
+        if (! config('services.waha.enabled', true) || ! config('services.waha.enforce_for_procurement', true)) {
             return true;
         }
 

@@ -101,4 +101,16 @@ class DocumentPanel extends Component
             404
         );
     }
+
+    protected function getListeners(): array
+    {
+        return array_merge(parent::getListeners(), [
+            "echo-private:procurement.{$this->procurementRequest->id},ProcurementUpdated" => 'syncProcurement',
+        ]);
+    }
+
+    public function syncProcurement(): void
+    {
+        $this->procurementRequest->refresh();
+    }
 }

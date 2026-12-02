@@ -42,6 +42,26 @@ class ProcurementRequestList extends Component
         }
     }
 
+    protected function getListeners(): array
+    {
+        $user = auth()->user();
+        $channels = [];
+
+        if ($user?->isAdmin() || $user?->isSuperAdmin()) {
+            $channels['echo-private:procurement-list.admin,ProcurementUpdated'] = 'refreshList';
+        } elseif ($user?->isSchool() && $user->school_id) {
+            $channels["echo-private:procurement-list.school.{$user->school_id},ProcurementUpdated"] = 'refreshList';
+        }
+
+        return array_merge(parent::getListeners(), $channels);
+    }
+
+    public function refreshList(): void
+    {
+        // Sengaja kosong: pemanggilan method Livewire otomatis memicu re-render query terbaru
+        // tanpa mereset halaman paginasi maupun filter yang sedang dipilih user.
+    }
+
     public function updatingSearch(): void
     {
         $this->resetPage();

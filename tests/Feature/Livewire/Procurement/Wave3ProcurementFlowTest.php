@@ -7,6 +7,7 @@ use App\Livewire\Procurement\ProcurementReviewPanel;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\School;
+use App\Models\Subsidiary;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -136,4 +137,87 @@ test('whatsapp guard allows admin verify when the session is connected', functio
         ->assertHasNoErrors();
 
     expect($request->fresh()->status)->toBe(ProcurementRequest::STATUS_VERIFIED);
+});
+
+test('whatsapp guard blocks openVerifyModal when WAHA is not connected', function () {
+    config(['services.waha.enforce_for_procurement' => true]);
+    Http::fake([
+        '*/api/sessions/*' => Http::response(['status' => 'SCAN_QR_CODE']),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_SUBMITTED,
+    ]);
+
+    $component = Livewire::actingAs($admin)
+        ->test(ProcurementReviewPanel::class, ['procurementRequest' => $request]);
+
+    $component->call('openVerifyModal');
+
+    expect($component->get('verifyModal'))->toBeFalse();
+});
+
+test('whatsapp guard blocks openRevisionModal when WAHA is not connected', function () {
+    config(['services.waha.enforce_for_procurement' => true]);
+    Http::fake([
+        '*/api/sessions/*' => Http::response(['status' => 'SCAN_QR_CODE']),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_SUBMITTED,
+    ]);
+
+    $component = Livewire::actingAs($admin)
+        ->test(ProcurementReviewPanel::class, ['procurementRequest' => $request]);
+
+    $component->call('openRevisionModal');
+
+    expect($component->get('revisionModal'))->toBeFalse();
+});
+
+test('whatsapp guard blocks openRejectModal when WAHA is not connected', function () {
+    config(['services.waha.enforce_for_procurement' => true]);
+    Http::fake([
+        '*/api/sessions/*' => Http::response(['status' => 'SCAN_QR_CODE']),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_SUBMITTED,
+    ]);
+
+    $component = Livewire::actingAs($admin)
+        ->test(ProcurementReviewPanel::class, ['procurementRequest' => $request]);
+
+    $component->call('openRejectModal');
+
+    expect($component->get('rejectModal'))->toBeFalse();
+});
+
+test('assign subsidiary succeeds when WAHA is connected', function () {
+    config(['services.waha.enforce_for_procurement' => true]);
+    Http::fake([
+        '*/api/sessions/*' => Http::response(['status' => 'WORKING']),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+    $subsidiary = Subsidiary::factory()->create();
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_VERIFIED,
+    ]);
+
+    $component = Livewire::actingAs($admin)
+        ->test(ProcurementReviewPanel::class, ['procurementRequest' => $request]);
+
+    $component->set('subsidiaryId', $subsidiary->id);
+    $component->call('assignSubsidiary');
+
+    $component->assertHasNoErrors();
+    expect($request->fresh()->subsidiary_id)->toBe($subsidiary->id);
 });

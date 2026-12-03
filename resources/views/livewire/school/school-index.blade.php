@@ -41,56 +41,69 @@
     <x-mary-card shadow class="mb-6">
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari nama, NPSN, atau alamat..." wire:model.live.debounce.300ms="search"
-                icon="o-magnifying-glass" clearable class="w-full sm:w-72 lg:w-80" />
+                icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-80" />
             <x-mary-select wire:model.live="filterStatus" :options="[['id' => '', 'name' => 'Semua'], ['id' => 'active', 'name' => 'Aktif'], ['id' => 'suspended', 'name' => 'Nonaktif']]" class="w-40" />
             <x-mary-button label="Tambah Sekolah" link="{{ route('schools.create') }}" icon="o-plus"
                 class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto" wire:navigate />
         </div>
     </x-mary-card>
-    <x-mary-card title="Daftar Sekolah" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$schools" :sort-by="$sortBy" container-class="overflow-visible"
-            class="table-fixed w-full">
-            @scope('cell_no', $school)
-                <span class="text-sm text-gray-400">{{ $school->row_no }}</span>
-            @endscope
-            @scope('cell_name', $school)
-                <button type="button" wire:click="show({{ $school->id }})" title="Lihat Detail"
-                    class="flex items-center gap-2.5 min-w-0 text-left hover:text-[#0046FF] transition-colors">
-                    <span
-                        class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
-                        <x-mary-icon name="o-building-library" class="w-4 h-4" />
+        <x-mary-card title="Daftar Sekolah" separator shadow>
+            <x-mary-table :headers="$headers" :rows="$schools" :sort-by="$sortBy" container-class="overflow-visible"
+                class="table-fixed w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+                @scope('cell_no', $school)
+                    <span class="text-sm text-gray-400">{{ $school->row_no }}</span>
+                @endscope
+                @scope('cell_name', $school)
+                    <button type="button" title="Lihat Detail"
+                        class="flex items-center gap-2.5 min-w-0 text-left hover:text-[#0046FF] transition-colors">
+                        <span
+                            class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+                            <x-mary-icon name="o-building-library" class="w-4 h-4" />
+                        </span>
+                        <span class="font-semibold text-gray-900 truncate" title="{{ $school->name }}">{{ $school->name }}</span>
+                    </button>
+                @endscope
+                @scope('cell_npsn', $school)
+                    <span class="font-mono text-sm font-semibold text-gray-700">{{ $school->npsn }}</span>
+                @endscope
+                @scope('cell_address', $school)
+                    <span class="block truncate text-sm text-gray-600"
+                        title="{{ $school->address }}">{{ $school->address }}</span>
+                @endscope
+                @scope('cell_status', $school)
+                    <span>
+                        @if ($school->isActive())
+                            <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                        @else
+                            <x-mary-badge value="Nonaktif" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
+                        @endif
                     </span>
-                    <span class="font-semibold text-gray-900 truncate" title="{{ $school->name }}">{{ $school->name }}</span>
-                </button>
-            @endscope
-            @scope('cell_npsn', $school)
-                <span class="font-mono text-sm font-semibold text-gray-700">{{ $school->npsn }}</span>
-            @endscope
-            @scope('cell_address', $school)
-                <span class="block truncate text-sm text-gray-600"
-                    title="{{ $school->address }}">{{ $school->address }}</span>
-            @endscope
-            @scope('cell_status', $school)
-                @if ($school->isActive())
-                    <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
-                @else
-                    <x-mary-badge value="Nonaktif" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
-                @endif
-            @endscope
-            @scope('cell_created_at', $school)
-                <span class="text-sm text-gray-600">{{ optional($school->created_at)->format('d M Y') }}</span>
-            @endscope
-            @scope('cell_actions', $school)
-                <div class="flex items-center justify-end gap-1.5">
-                    <x-mary-button icon="o-pencil-square" title="Edit Data"
-                        link="{{ route('schools.edit', $school->id) }}" wire:navigate
-                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    <x-mary-button icon="o-trash" title="Hapus (Soft Delete)"
-                        wire:click="confirmDestroy({{ $school->id }}, '{{ addslashes($school->name) }}')"
-                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
-                </div>
-            @endscope
-        </x-mary-table>
+                @endscope
+                @scope('cell_created_at', $school)
+                    <span class="text-sm text-gray-600">
+                        {{ optional($school->created_at)->format('d M Y') }}
+                    </span>
+                @endscope
+                @scope('cell_actions', $school)
+                    <div class="flex items-center justify-end gap-1.5">
+                        <x-mary-button icon="o-pencil-square" title="Edit Data"
+                            link="{{ route('schools.edit', $school->id) }}" wire:navigate
+                            class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" @click.stop />
+                        <x-mary-button icon="o-trash" title="Hapus (Soft Delete)"
+                            wire:click="confirmDestroy({{ $school->id }}, '{{ addslashes($school->name) }}')"
+                            class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" @click.stop />
+                    </div>
+                @endscope
+            </x-mary-table>
+
+            <script>
+                document.addEventListener('row-click', function (event) {
+                    var row = event.detail;
+                    if (row && row.id) {
+                        @this.call('show', row.id);
+                    }
+                });
+            </script>
 
         @if ($schools->total() > 0)
             <div>{{ $schools->links('pagination.table') }}</div>

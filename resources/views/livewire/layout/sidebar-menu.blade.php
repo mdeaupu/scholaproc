@@ -31,20 +31,26 @@ new class extends Component {
                 default => 'Sekolah',
             };
         @endphp
-        <div class="avatar placeholder shrink-0">
-            <div class="w-10 rounded-xl bg-[#0046FF] text-white">
-                <span class="font-bold">{{ $initials ?: '?' }}</span>
+        @php
+            $avatarUrl = $user?->avatar_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->avatar_path) : null;
+            $hasAvatar = $avatarUrl && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar_path);
+        @endphp
+        @if ($hasAvatar)
+            <img src="{{ $avatarUrl }}" alt="{{ $identity }}" class="w-10 h-10 rounded-full object-cover shrink-0" />
+        @else
+            <div class="w-10 h-10 rounded-full bg-[#0046FF]/10 text-[#0046FF] font-semibold text-sm flex items-center justify-center shrink-0">
+                {{ $initials ?: '?' }}
             </div>
-        </div>
-        <div class="min-w-0">
+        @endif
+        <div class="min-w-0 flex-1">
             <p class="font-bold text-sm text-gray-900 truncate">{{ $identity ?: 'Pengguna' }}</p>
-            <p class="text-xs text-gray-500">{{ $roleLabel }}</p>
+            <p class="text-xs text-gray-500 truncate">{{ $roleLabel }}</p>
         </div>
     </div>
 
     <x-mary-menu activate-by-route>
         <x-mary-menu-item title="Dashboard" icon="o-squares-2x2" route="dashboard" :active="request()->routeIs('dashboard*')" />
-        @if (! auth()->user()?->isSuperAdmin())
+        @if (!auth()->user()?->isSuperAdmin())
             <x-mary-menu-item title="Pengajuan Pengadaan" icon="o-shopping-cart" route="procurement.index"
                 :active="request()->routeIs('procurement.*')" />
         @endif
@@ -52,8 +58,8 @@ new class extends Component {
             <x-mary-menu-item title="Manajemen Sekolah" icon="o-academic-cap" route="schools.index" :active="request()->routeIs('schools.*')" />
         @endif
         @if (auth()->user()?->isSuperAdmin())
-            <x-mary-menu-item title="Manajemen Anak Perusahaan" icon="o-building-office-2" route="superadmin.subsidiaries.index"
-                :active="request()->routeIs('superadmin.subsidiaries.*')" />
+            <x-mary-menu-item title="Manajemen Anak Perusahaan" icon="o-building-office-2"
+                route="superadmin.subsidiaries.index" :active="request()->routeIs('superadmin.subsidiaries.*')" />
         @endif
         @if (auth()->user()?->isSuperAdmin())
             <x-mary-menu-item title="Manajemen Admin" icon="o-users" route="admins.index" :active="request()->routeIs('admins.*')" />
@@ -75,13 +81,14 @@ new class extends Component {
         @endif
         @if ($user->isSuperAdmin() || $user->isAdmin())
             <x-mary-menu-item title="Laporan" icon="o-document-chart-bar" link="{{ route('reports.index') }}"
-                :active="request()->routeIs('reports.*')" wire:navigate
-                class="rounded-lg text-sm font-medium text-black hover:text-[#0046FF]" />
+                :active="request()->routeIs('reports.*')" />
         @endif
-        <x-mary-menu-item title="Notifikasi" icon="o-bell" link="{{ auth()->user()?->isSchool() ? route('notifications.inbox') : route('notifications.index') }}" :active="request()->routeIs('notifications.*')" wire:navigate class="rounded-lg text-sm font-medium text-black hover:text-[#0046FF]" />
+        <x-mary-menu-item title="Notifikasi" icon="o-bell"
+            link="{{ auth()->user()?->isSchool() ? route('notifications.inbox') : route('notifications.index') }}"
+            :active="request()->routeIs('notifications.*')" />
         @if (auth()->user()?->isSuperAdmin())
-            <x-mary-menu-item title="Sesi WhatsApp" icon="o-chat-bubble-left-right" route="whatsapp.session"
-                :active="request()->routeIs('whatsapp.*')" class="rounded-lg text-sm font-medium text-black hover:text-[#0046FF]" />
+            <x-mary-menu-item title="WhatsApp" icon="o-chat-bubble-left-right" route="whatsapp.session"
+                :active="request()->routeIs('whatsapp.*')" />
         @endif
         <x-mary-menu-item title="Profil" icon="o-user-circle" route="profile" />
     </x-mary-menu>

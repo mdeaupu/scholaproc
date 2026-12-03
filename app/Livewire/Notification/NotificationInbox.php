@@ -13,6 +13,10 @@ class NotificationInbox extends Component
 
     public string $channelFilter = 'all';
 
+    private const SORTABLE_COLUMNS = ['channel', 'status', 'created_at'];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public string $search = '';
 
     public bool $showDetailModal = false;
@@ -31,6 +35,21 @@ class NotificationInbox extends Component
 
     public function updatedSearch(): void
     {
+        $this->resetPage();
+    }
+
+    public function sortBy(string $column): void
+    {
+        if (!in_array($column, self::SORTABLE_COLUMNS, true)) {
+            return;
+        }
+
+        if ($this->sortBy['column'] === $column) {
+            $this->sortBy['direction'] = $this->sortBy['direction'] === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortBy = ['column' => $column, 'direction' => 'asc'];
+        }
+
         $this->resetPage();
     }
 
@@ -56,7 +75,7 @@ class NotificationInbox extends Component
 
         $this->authorizeNotification($this->detailNotification);
 
-        if (! $this->detailNotification->isRead()) {
+        if (!$this->detailNotification->isRead()) {
             $this->detailNotification->markAsRead();
         }
 
@@ -67,10 +86,15 @@ class NotificationInbox extends Component
     {
         $schoolId = auth()->user()->school_id;
 
+        $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
+            ? $this->sortBy['column']
+            : 'created_at';
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+
         $query = Notification::with('procurementRequest')
-            ->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $schoolId))
+            ->whereHas('procurementRequest', fn($q) => $q->where('school_id', $schoolId))
             ->whereIn('event_type', Notification::SCHOOL_EVENTS)
-            ->latest();
+            ->orderBy($sortColumn, $sortDirection);
 
         if ($this->channelFilter !== 'all') {
             $query->where('channel', $this->channelFilter);
@@ -82,8 +106,15 @@ class NotificationInbox extends Component
 
         $notifications = $query->paginate(15);
 
+        $firstItem = $notifications->firstItem();
+        if ($firstItem !== null) {
+            $notifications->getCollection()->each(function ($notif, int $index) use ($firstItem) {
+                $notif->setAttribute('row_no', $firstItem + $index);
+            });
+        }
+
         $unreadCount = Notification::unread()
-            ->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $schoolId))
+            ->whereHas('procurementRequest', fn($q) => $q->where('school_id', $schoolId))
             ->whereIn('event_type', Notification::SCHOOL_EVENTS)
             ->count();
 
@@ -91,11 +122,11 @@ class NotificationInbox extends Component
             'notifications' => $notifications,
             'unreadCount' => $unreadCount,
             'headers' => [
-                ['key' => 'channel', 'label' => 'Channel'],
+                ['key' => 'id', 'label' => 'No.', 'sortable' => false],
                 ['key' => 'message_content', 'label' => 'Pesan', 'sortable' => false],
-                ['key' => 'status', 'label' => 'Status'],
-                ['key' => 'created_at', 'label' => 'Waktu'],
-                ['key' => 'actions', 'label' => 'Aksi', 'sortable' => false],
+                ['key' => 'channel', 'label' => 'Channel', 'sortable' => true],
+                ['key' => 'status', 'label' => 'Status', 'sortable' => true],
+                ['key' => 'created_at', 'label' => 'Waktu', 'sortable' => true],
             ],
         ])->layout('layouts.app');
     }

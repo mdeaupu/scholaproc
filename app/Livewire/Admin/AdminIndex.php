@@ -40,6 +40,10 @@ class AdminIndex extends Component
         'filterStatus' => ['except' => ''],
     ];
 
+    private const SORTABLE_COLUMNS = ['name', 'username', 'email', 'status', 'created_at'];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public function mount(): void
     {
         Gate::authorize('viewAny', User::class);
@@ -51,6 +55,11 @@ class AdminIndex extends Component
     }
 
     public function updatingFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSortBy(): void
     {
         $this->resetPage();
     }
@@ -75,6 +84,11 @@ class AdminIndex extends Component
             ? (int) round(($stats['inactive'] / $stats['total']) * 100)
             : 0;
 
+        $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
+            ? $this->sortBy['column']
+            : 'created_at';
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+
         $admins = (clone $managedQuery)
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
@@ -90,7 +104,7 @@ class AdminIndex extends Component
                 $query->where('status', 'suspended');
             })
             ->withCount(['histories', 'negotiations', 'verifiedRequests', 'verificationFiles'])
-            ->latest()
+            ->orderBy($sortColumn, $sortDirection)
             ->paginate(10);
 
         $adminIds = $admins->pluck('id');

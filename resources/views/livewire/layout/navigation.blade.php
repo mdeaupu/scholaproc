@@ -49,7 +49,7 @@ new class extends Component {
     }
 }; ?>
 
-<x-mary-nav sticky :full-width="true">
+<x-mary-nav sticky :full-width="true" class="h-16.25 min-h-16.25">
     <x-slot:brand>
         <label for="sidebar" class="btn btn-square btn-ghost swap swap-rotate lg:hidden">
             <input type="checkbox" />
@@ -66,12 +66,10 @@ new class extends Component {
         </label>
 
         <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-3">
-            <span class="bg-[#0046FF] text-white rounded-xl p-2">
-                <x-mary-icon name="o-building-library" class="w-5 h-5" />
-            </span>
+            <img src="https://www.keuangan-msa.com/assets/global/images/msa-bulat.png" alt="Scholaproc"
+                class="w-9 h-9 rounded-full object-cover shrink-0" />
             <span class="leading-tight text-left">
-                <span class="block font-extrabold text-sm sm:text-base text-gray-900">Sistem Informasi</span>
-                <span class="block text-xs sm:text-sm text-gray-500">Pengadaan Barang Sekolah</span>
+                <span class="block font-extrabold text-sm sm:text-base text-gray-900">Scholaproc</span>
             </span>
         </a>
     </x-slot:brand>
@@ -82,7 +80,7 @@ new class extends Component {
         @endphp
 
         @if ($user?->isSchool())
-            <x-mary-dropdown right scroll max-height="max-h-96">
+            <x-mary-dropdown right>
                 <x-slot:trigger>
                     <button class="btn btn-ghost btn-circle relative" title="Notifikasi">
                         <x-mary-icon name="o-bell-alert" class="w-6 h-6 text-gray-600" />

@@ -1,184 +1,143 @@
-<div>
-    <div class="py-1 space-y-6">
+<div class="space-y-6">
+    {{-- Header Halaman --}}
+    <x-mary-header :title="'Selamat datang, ' . auth()->user()->name" subtitle="Anda memiliki akses penuh ke sistem.">
+        <x-slot:actions>
+            <span class="inline-flex items-center gap-2 text-sm text-gray-500">
+                <x-mary-icon name="o-calendar-days" class="w-4 h-4 text-[#0046FF]" />
+                {{ \Illuminate\Support\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}
+            </span>
+        </x-slot:actions>
+    </x-mary-header>
 
-            {{-- Sapaan & tanggal --}}
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900">Selamat datang,
-                        {{ auth()->user()->name }}</h1>
-                    <p class="text-sm text-gray-500 mt-1">Anda memiliki akses penuh ke sistem.</p>
+    {{-- Filter --}}
+    @php
+        $budgetYearOptions = collect($budgetYears)
+            ->map(fn($year) => ['id' => $year->id, 'name' => $year->name . ($year->is_active ? ' (aktif)' : '')])
+            ->values()
+            ->all();
+        $schoolOptions = collect($schools)
+            ->map(fn($school) => ['id' => $school->id, 'name' => $school->name])
+            ->values()
+            ->all();
+    @endphp
+    <x-mary-card shadow>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <x-mary-select wire:model.live="budgetYearId" :options="$budgetYearOptions" label="Tahun Anggaran"
+                placeholder="Semua Tahun Anggaran" />
+            <x-mary-select wire:model.live="schoolId" :options="$schoolOptions" label="Sekolah" placeholder="Semua Sekolah" />
+            <x-mary-input type="date" wire:model.live="dateFrom" label="Dari Tanggal" />
+            <x-mary-input type="date" wire:model.live="dateTo" label="Sampai Tanggal" />
+        </div>
+    </x-mary-card>
+
+    {{-- Kartu statistik --}}
+    @php
+        $kpis = [
+            ['Sekolah Aktif', $totalSchools, null, 'o-building-library', 'bg-[#0046FF]/10 text-[#0046FF]'],
+            [
+                'Pengguna Aktif',
+                $totalActiveUsers,
+                $totalAdminUsers . ' admin | ' . $totalSchoolUsers . ' sekolah',
+                'o-users',
+                'bg-violet-100 text-violet-600',
+            ],
+            ['Total Pengajuan', $totalRequests, null, 'o-clipboard-document-list', 'bg-teal-100 text-teal-600'],
+            ['Menunggu Verifikasi', $totalSubmittedRequests, null, 'o-shield-check', 'bg-amber-100 text-amber-600'],
+            ['Pengadaan Selesai', $totalCompletedRequests, null, 'o-check-circle', 'bg-green-100 text-green-600'],
+        ];
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 2xl:grid-cols-5 gap-4">
+        @foreach ($kpis as [$kpiLabel, $kpiValue, $kpiSub, $kpiIcon, $kpiTone])
+            <div
+                class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4 {{ $loop->index < 3 ? 'lg:col-span-2' : 'lg:col-span-3' }} {{ $loop->last ? 'sm:col-span-2' : '' }} 2xl:col-span-1">
+                <span class="shrink-0 w-12 h-12 rounded-full flex items-center justify-center {{ $kpiTone }}">
+                    <x-mary-icon :name="$kpiIcon" class="w-6 h-6" />
+                </span>
+                <div class="min-w-0">
+                    <p class="text-sm text-gray-500">{{ $kpiLabel }}</p>
+                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                        {{ $kpiValue }}</p>
+                    @if ($kpiSub)
+                        <p class="text-xs text-gray-400 mt-1">{{ $kpiSub }}</p>
+                    @endif
                 </div>
-                <p class="text-sm text-gray-500 flex items-center gap-2 mt-1">
-                    <x-mary-icon name="o-calendar-days" class="w-4 h-4 text-[#0046FF]" />
-                    {{ \Illuminate\Support\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}
+            </div>
+        @endforeach
+    </div>
+
+    {{-- Status pengadaan --}}
+    <x-mary-card title="Status Pengadaan" separator shadow>
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            @foreach (\App\Models\ProcurementRequest::STATUS_LABELS as $status => $label)
+                <div
+                    class="rounded-xl border border-gray-100 px-4 py-3 flex items-center justify-between gap-2 {{ \App\Models\ProcurementRequest::STATUS_PILL_CLASSES[$status] }}">
+                    <span class="text-xs font-semibold">{{ $label }}</span>
+                    <span class="text-xl font-bold">{{ $statusBreakdown[$status] ?? 0 }}</span>
+                </div>
+            @endforeach
+        </div>
+    </x-mary-card>
+
+    {{-- Nilai transaksi --}}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+            <span class="shrink-0 w-12 h-12 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center">
+                <x-mary-icon name="o-calculator" class="w-6 h-6" />
+            </span>
+            <div class="min-w-0">
+                <p class="text-sm text-gray-500">Total Nilai Estimasi (Kebutuhan Sekolah)</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5 break-words">Rp
+                    {{ number_format($grandTotalEstimated, 0, ',', '.') }}</p>
+            </div>
+        </div>
+        <div class="bg-[#0046FF]/5 rounded-xl border border-[#0046FF]/20 shadow-sm p-5 flex items-center gap-4">
+            <span
+                class="shrink-0 w-12 h-12 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+                <x-mary-icon name="o-banknotes" class="w-6 h-6" />
+            </span>
+            <div class="min-w-0">
+                <p class="text-sm text-[#0046FF]">Total Nilai Resmi (Disepakati CV)</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-[#0046FF] leading-tight mt-0.5 break-words">Rp
+                    {{ number_format($grandTotalOfficial, 0, ',', '.') }}</p>
+            </div>
+        </div>
+    </div>
+
+    {{-- Dokumen & aktivitas --}}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4 self-start">
+            <span
+                class="shrink-0 w-12 h-12 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+                <x-mary-icon name="o-document-text" class="w-6 h-6" />
+            </span>
+            <div class="min-w-0">
+                <p class="text-sm text-gray-500">Dokumen Diterbitkan</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">{{ $totalDocuments }}
                 </p>
+                <p class="text-xs text-gray-400 mt-1">Dokumen resmi yang telah dihasilkan sistem.</p>
             </div>
+        </div>
 
-            {{-- Filter --}}
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                        <label for="filter-budget-year" class="block text-xs font-medium text-gray-500 mb-1">Tahun
-                            Anggaran</label>
-                        <select id="filter-budget-year" wire:model.live="budgetYearId"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#0046FF] focus:ring-[#0046FF]">
-                            <option value="">Semua Tahun Anggaran</option>
-                            @foreach ($budgetYears as $year)
-                                <option value="{{ $year->id }}">
-                                    {{ $year->name }}{{ $year->is_active ? ' (aktif)' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label for="filter-school" class="block text-xs font-medium text-gray-500 mb-1">Sekolah</label>
-                        <select id="filter-school" wire:model.live="schoolId"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#0046FF] focus:ring-[#0046FF]">
-                            <option value="">Semua Sekolah</option>
-                            @foreach ($schools as $school)
-                                <option value="{{ $school->id }}">{{ $school->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label for="filter-date-from" class="block text-xs font-medium text-gray-500 mb-1">Dari
-                            Tanggal</label>
-                        <input id="filter-date-from" type="date" wire:model.live="dateFrom"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#0046FF] focus:ring-[#0046FF]">
-                    </div>
-                    <div>
-                        <label for="filter-date-to" class="block text-xs font-medium text-gray-500 mb-1">Sampai
-                            Tanggal</label>
-                        <input id="filter-date-to" type="date" wire:model.live="dateTo"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#0046FF] focus:ring-[#0046FF]">
-                    </div>
-                </div>
-                <div class="mt-3 flex justify-end">
-                    <button type="button" wire:click="resetFilters"
-                        class="text-sm text-[#0046FF] hover:text-[#0046FF]/80 font-semibold">
-                        Reset Filter
-                    </button>
-                </div>
-            </div>
-
-            {{-- Kartu statistik --}}
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
-                    <div class="flex items-center gap-3">
-                        <span class="p-2.5 rounded-full bg-blue-50 text-[#0046FF]">
-                            <x-mary-icon name="o-building-library" class="w-6 h-6" />
-                        </span>
-                        <p class="text-sm font-medium text-gray-500">Sekolah Aktif</p>
-                    </div>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-3">{{ $totalSchools }}</p>
-                </div>
-                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
-                    <div class="flex items-center gap-3">
-                        <span class="p-2.5 rounded-full bg-violet-50 text-violet-500">
-                            <x-mary-icon name="o-users" class="w-6 h-6" />
-                        </span>
-                        <p class="text-sm font-medium text-gray-500">Pengguna Aktif</p>
-                    </div>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-3">{{ $totalActiveUsers }}</p>
-                    <p class="text-xs text-gray-400 mt-1">{{ $totalAdminUsers }} admin &middot;
-                        {{ $totalSchoolUsers }} sekolah</p>
-                </div>
-                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
-                    <div class="flex items-center gap-3">
-                        <span class="p-2.5 rounded-full bg-teal-50 text-teal-500">
-                            <x-mary-icon name="o-clipboard-document-list" class="w-6 h-6" />
-                        </span>
-                        <p class="text-sm font-medium text-gray-500">Total Pengajuan</p>
-                    </div>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-3">{{ $totalRequests }}</p>
-                </div>
-                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
-                    <div class="flex items-center gap-3">
-                        <span class="p-2.5 rounded-full bg-amber-50 text-amber-500">
-                            <x-mary-icon name="o-shield-check" class="w-6 h-6" />
-                        </span>
-                        <p class="text-sm font-medium text-gray-500">Menunggu Verifikasi</p>
-                    </div>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-3">{{ $totalSubmittedRequests }}</p>
-                </div>
-                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
-                    <div class="flex items-center gap-3">
-                        <span class="p-2.5 rounded-full bg-green-50 text-green-600">
-                            <x-mary-icon name="o-check-circle" class="w-6 h-6" />
-                        </span>
-                        <p class="text-sm font-medium text-gray-500">Pengadaan Selesai</p>
-                    </div>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-3">{{ $totalCompletedRequests }}</p>
-                </div>
-            </div>
-
-            {{-- Status pengadaan --}}
-            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div class="px-5 py-4 border-b border-gray-100">
-                    <h2 class="font-bold text-gray-900">Status Pengadaan</h2>
-                </div>
-                <div class="p-5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                    @foreach (\App\Models\ProcurementRequest::STATUS_LABELS as $status => $label)
-                        <div
-                            class="rounded-lg border border-gray-200 px-4 py-3 flex items-center justify-between {{ \App\Models\ProcurementRequest::STATUS_PILL_CLASSES[$status] }}">
-                            <span class="text-xs font-semibold">{{ $label }}</span>
-                            <span class="text-xl font-bold">{{ $statusBreakdown[$status] ?? 0 }}</span>
+        <x-mary-card title="Aktivitas Pengguna Terakhir" separator shadow>
+            <ul class="divide-y divide-gray-100 max-h-80 overflow-y-auto">
+                @forelse ($recentActivity as $activity)
+                    <li class="py-3 flex items-start justify-between gap-4">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-gray-900">
+                                {{ $activity->causer?->name ?? 'Sistem' }}
+                            </p>
+                            <p class="text-sm text-gray-500">{{ $activity->description }}</p>
                         </div>
-                    @endforeach
-                </div>
-            </div>
-
-            {{-- Nilai transaksi --}}
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="bg-linear-to-r from-gray-50 to-white p-6 rounded-xl shadow-sm border border-gray-200">
-                    <p class="text-sm text-gray-500 font-medium mb-1">Total Nilai Estimasi (Kebutuhan Sekolah)</p>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-800">Rp
-                        {{ number_format($grandTotalEstimated, 0, ',', '.') }}</p>
-                </div>
-                <div class="bg-linear-to-r from-[#0046FF]/5 to-white p-6 rounded-xl shadow-sm border border-[#0046FF]/20">
-                    <p class="text-sm text-[#0046FF] font-medium mb-1">Total Nilai Resmi (Disepakati CV)</p>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-[#0046FF]">Rp
-                        {{ number_format($grandTotalOfficial, 0, ',', '.') }}</p>
-                </div>
-            </div>
-
-            {{-- Dokumen & aktivitas --}}
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-                    <div class="flex items-center gap-3">
-                        <span class="p-2.5 rounded-full bg-blue-50 text-[#0046FF]">
-                            <x-mary-icon name="o-document-text" class="w-6 h-6" />
+                        <span class="text-xs text-gray-400 whitespace-nowrap">
+                            {{ $activity->created_at?->diffForHumans() }}
                         </span>
-                        <p class="text-sm font-medium text-gray-500">Dokumen Diterbitkan</p>
-                    </div>
-                    <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-3">{{ $totalDocuments }}</p>
-                    <p class="text-xs text-gray-400 mt-2">Dokumen resmi yang telah dihasilkan sistem.</p>
-                </div>
-
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div class="px-5 py-4 border-b border-gray-100">
-                        <h2 class="font-bold text-gray-900">Aktivitas Pengguna Terakhir</h2>
-                    </div>
-                    <ul class="divide-y divide-gray-100 max-h-80 overflow-y-auto">
-                        @forelse ($recentActivity as $activity)
-                            <li class="px-5 py-3 flex items-start justify-between gap-4">
-                                <div>
-                                    <p class="text-sm font-medium text-gray-900">
-                                        {{ $activity->causer?->name ?? 'Sistem' }}
-                                    </p>
-                                    <p class="text-sm text-gray-500">{{ $activity->description }}</p>
-                                </div>
-                                <span class="text-xs text-gray-400 whitespace-nowrap">
-                                    {{ $activity->created_at?->diffForHumans() }}
-                                </span>
-                            </li>
-                        @empty
-                            <li class="px-5 py-8 text-center text-gray-500">
-                                Belum ada aktivitas tercatat.
-                            </li>
-                        @endforelse
-                    </ul>
-                </div>
-            </div>
+                    </li>
+                @empty
+                    <li class="py-8 text-center text-sm text-gray-400">
+                        Belum ada aktivitas tercatat.
+                    </li>
+                @endforelse
+            </ul>
+        </x-mary-card>
     </div>
 </div>

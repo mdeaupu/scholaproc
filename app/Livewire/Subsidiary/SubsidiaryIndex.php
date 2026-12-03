@@ -27,6 +27,10 @@ class SubsidiaryIndex extends Component
 
     public ?Subsidiary $selectedSubsidiary = null;
 
+    private const SORTABLE_COLUMNS = ['name', 'npwp', 'director_name', 'status', 'created_at'];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public function mount(): void
     {
         if (session()->has('toast_success')) {
@@ -44,9 +48,19 @@ class SubsidiaryIndex extends Component
         $this->resetPage();
     }
 
+    public function updatingSortBy(): void
+    {
+        $this->resetPage();
+    }
+
     public function render()
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
+        $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
+            ? $this->sortBy['column']
+            : 'created_at';
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
 
         $subsidiaries = Subsidiary::with('legalDocuments')
             ->when($this->search, function ($query) {
@@ -58,7 +72,7 @@ class SubsidiaryIndex extends Component
                 });
             })
             ->when($this->filterStatus !== '', fn ($query) => $query->where('status', $this->filterStatus))
-            ->latest()
+            ->orderBy($sortColumn, $sortDirection)
             ->paginate(10);
 
         $firstItem = $subsidiaries->firstItem();
@@ -77,10 +91,11 @@ class SubsidiaryIndex extends Component
             'totalProjects' => ProcurementRequest::whereNotNull('subsidiary_id')->count(),
             'headers' => [
                 ['key' => 'no', 'label' => 'No.', 'class' => 'w-12 text-center hidden md:table-cell', 'sortable' => false],
-                ['key' => 'name', 'label' => 'Nama Anak Perusahaan'],
-                ['key' => 'npwp', 'label' => 'NPWP', 'class' => 'w-44', 'sortable' => false],
-                ['key' => 'director_name', 'label' => 'Direktur', 'class' => 'hidden lg:table-cell'],
-                ['key' => 'status', 'label' => 'Status', 'class' => 'w-28', 'sortable' => false],
+                ['key' => 'name', 'label' => 'Nama Anak Perusahaan', 'sortable' => true],
+                ['key' => 'npwp', 'label' => 'NPWP', 'class' => 'w-44', 'sortable' => true],
+                ['key' => 'director_name', 'label' => 'Direktur', 'class' => 'hidden lg:table-cell', 'sortable' => true],
+                ['key' => 'status', 'label' => 'Status', 'class' => 'w-28', 'sortable' => true],
+                ['key' => 'created_at', 'label' => 'Dibuat', 'sortable' => true],
                 ['key' => 'actions', 'label' => 'Aksi', 'class' => 'w-14 text-right', 'sortable' => false],
             ],
         ])->layout('layouts.app');

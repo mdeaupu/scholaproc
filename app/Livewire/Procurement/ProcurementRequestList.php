@@ -29,6 +29,18 @@ class ProcurementRequestList extends Component
 
     public string $targetDraftNumber = '';
 
+    private const SORTABLE_COLUMNS = [
+        'procurement_requests.id',
+        'procurement_requests.created_at',
+        'package_categories.name',
+        'funding_sources.name',
+        'budget_years.name',
+        'procurement_requests.status',
+        'procurement_requests.grand_total',
+    ];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public function mount(): void
     {
         if (session()->has('toast_success')) {
@@ -82,13 +94,18 @@ class ProcurementRequestList extends Component
         $this->resetPage();
     }
 
+    public function updatingSortBy(): void
+    {
+        $this->resetPage();
+    }
+
     public function confirmDeleteDraft(int $id): void
     {
         $user = auth()->user();
         abort_unless($user->isSchool(), 403);
 
         $request = $this->schoolRequests()
-            ->where('status', ProcurementRequest::STATUS_DRAFT)
+            ->where('procurement_requests.status', ProcurementRequest::STATUS_DRAFT)
             ->findOrFail($id);
 
         $this->targetDraftId = $request->id;
@@ -110,7 +127,7 @@ class ProcurementRequestList extends Component
         abort_unless($user->isSchool(), 403);
 
         $request = $this->schoolRequests()
-            ->where('status', ProcurementRequest::STATUS_DRAFT)
+            ->where('procurement_requests.status', ProcurementRequest::STATUS_DRAFT)
             ->findOrFail($id);
 
         DB::transaction(function () use ($request): void {
@@ -128,14 +145,23 @@ class ProcurementRequestList extends Component
     {
         $baseQuery = $this->visibleRequests();
         $statusCounts = (clone $baseQuery)
-            ->selectRaw('status, COUNT(*) as aggregate')
-            ->groupBy('status')
-            ->pluck('aggregate', 'status');
+            ->selectRaw('procurement_requests.status, COUNT(*) as aggregate')
+            ->groupBy('procurement_requests.status')
+            ->pluck('aggregate', 'procurement_requests.status');
+
+        $rawColumn = $this->sortBy['column'] ?? null;
+        $sortColumn = $rawColumn === 'number'
+            ? 'procurement_requests.id'
+            : ($rawColumn === 'created_at'
+                ? 'procurement_requests.created_at'
+                : (in_array($rawColumn, self::SORTABLE_COLUMNS, true) ? $rawColumn : 'procurement_requests.created_at'));
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
 
         $requests = (clone $baseQuery)
+            ->select('procurement_requests.*')
             ->with(['packageCategory', 'fundingSource', 'budgetYear'])
             ->withSum('items as estimated_subtotal', DB::raw('quantity * estimated_price'))
-            ->when($this->filterStatus !== '', fn (Builder $query) => $query->where('status', $this->filterStatus))
+            ->when($this->filterStatus !== '', fn (Builder $query) => $query->where('procurement_requests.status', $this->filterStatus))
             ->when($this->filterBudgetYear !== '', fn (Builder $query) => $query->where('budget_year_id', $this->filterBudgetYear))
             ->when($this->filterFundingSource !== '', fn (Builder $query) => $query->where('funding_source_id', $this->filterFundingSource))
             ->when($this->search !== '', function (Builder $query): void {
@@ -154,8 +180,15 @@ class ProcurementRequestList extends Component
                     }
                 });
             })
-            ->latest()
+            ->orderBy($sortColumn, $sortDirection)
             ->paginate(10);
+
+        $firstItem = $requests->firstItem();
+        if ($firstItem !== null) {
+            $requests->getCollection()->each(function ($request, int $index) use ($firstItem) {
+                $request->setAttribute('row_no', $firstItem + $index);
+            });
+        }
 
         return view('livewire.procurement.procurement-request-list', [
             'requests' => $requests,
@@ -176,10 +209,17 @@ class ProcurementRequestList extends Component
     private function visibleRequests(): Builder
     {
         $user = auth()->user();
-        $query = ProcurementRequest::query();
+        $query = ProcurementRequest::query()
+            ->leftJoin('schools', 'schools.id', '=', 'procurement_requests.school_id')
+            ->leftJoin('package_categories', 'package_categories.id', '=', 'procurement_requests.package_category_id')
+            ->leftJoin('funding_sources', 'funding_sources.id', '=', 'procurement_requests.funding_source_id')
+            ->leftJoin('budget_years', 'budget_years.id', '=', 'procurement_requests.budget_year_id');
 
         if ($user->isSchool()) {
-            return $this->schoolRequests();
+            $schoolId = auth()->user()->school_id;
+
+            return $query->when($schoolId, fn (Builder $query) => $query->where('school_id', $schoolId))
+                ->when(! $schoolId, fn (Builder $query) => $query->whereRaw('1 = 0'));
         }
 
         return $query;
@@ -190,6 +230,11 @@ class ProcurementRequestList extends Component
         $schoolId = auth()->user()->school_id;
 
         return ProcurementRequest::query()
+            ->leftJoin('schools', 'schools.id', '=', 'procurement_requests.school_id')
+            ->leftJoin('package_categories', 'package_categories.id', '=', 'procurement_requests.package_category_id')
+            ->leftJoin('funding_sources', 'funding_sources.id', '=', 'procurement_requests.funding_source_id')
+            ->leftJoin('budget_years', 'budget_years.id', '=', 'procurement_requests.budget_year_id')
+            ->select('procurement_requests.*')
             ->when($schoolId, fn (Builder $query) => $query->where('school_id', $schoolId))
             ->when(! $schoolId, fn (Builder $query) => $query->whereRaw('1 = 0'));
     }

@@ -101,8 +101,8 @@ class SchoolIndex extends Component
             ['key' => 'npsn', 'label' => 'NPSN', 'class' => 'w-28 hidden md:table-cell'],
             ['key' => 'address', 'label' => 'Alamat', 'class' => 'hidden md:table-cell'],
             ['key' => 'status', 'label' => 'Status', 'class' => 'w-24'],
-            ['key' => 'created_at', 'label' => 'Tanggal Bergabung', 'class' => 'w-36 hidden xl:table-cell'],
-            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'w-14 text-right', 'sortable' => false],
+            ['key' => 'created_at', 'label' => 'Tanggal Bergabung', 'class' => 'w-36 hidden xl:table-cell pr-4'],
+            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'w-14 text-right pl-4', 'sortable' => false],
         ];
 
         return view('livewire.school.school-index', [

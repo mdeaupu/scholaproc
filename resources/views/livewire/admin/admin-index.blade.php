@@ -54,7 +54,7 @@
     <x-mary-card shadow class="mb-6">
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari nama, email, atau username..." wire:model.live.debounce.300ms="search"
-                icon="o-magnifying-glass" clearable class="w-full sm:w-80 lg:w-[28rem]" />
+                icon="o-magnifying-glass" class="w-full sm:w-80 lg:w-[28rem]" />
             <x-mary-select wire:model.live="filterStatus" :options="[
                 ['id' => '', 'name' => 'Semua'],
                 ['id' => 'active', 'name' => 'Aktif'],
@@ -67,18 +67,20 @@
 
     @php
         $headers = [
-            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14'],
-            ['key' => 'name', 'label' => 'Nama Lengkap', 'class' => 'min-w-56'],
-            ['key' => 'username', 'label' => 'Username'],
-            ['key' => 'email', 'label' => 'Email'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'last_activity', 'label' => 'Terakhir Login'],
-            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16'],
+            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14', 'sortable' => false],
+            ['key' => 'name', 'label' => 'Nama Lengkap', 'class' => 'min-w-56', 'sortable' => true],
+            ['key' => 'username', 'label' => 'Username', 'sortable' => true],
+            ['key' => 'email', 'label' => 'Email', 'sortable' => true],
+            ['key' => 'status', 'label' => 'Status', 'sortable' => true],
+            ['key' => 'last_activity', 'label' => 'Terakhir Login', 'sortable' => true],
+            ['key' => 'created_at', 'label' => 'Dibuat', 'sortable' => true],
+            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16', 'sortable' => false],
         ];
     @endphp
 
     <x-mary-card title="Daftar Admin" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$admins" container-class="overflow-visible" class="w-full">
+        <x-mary-table :headers="$headers" :rows="$admins" :sort-by="$sortBy" container-class="overflow-visible" class="w-full"
+            :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_row_no', $admin)
                 <span class="text-sm text-gray-400">{{ $admin->row_no }}</span>
             @endscope
@@ -89,13 +91,13 @@
                         mb_substr($nameParts[0] ?? '', 0, 1) . mb_substr($nameParts[1] ?? '', 0, 1),
                     );
                 @endphp
-                <button type="button" wire:click="show({{ $admin->id }})" title="Lihat Detail"
+                <button type="button" title="Lihat Detail"
                     class="flex items-center gap-3 min-w-0 text-left hover:text-[#0046FF] transition-colors">
                     <x-mary-avatar :image="$admin->avatar_path
                         ? \Illuminate\Support\Facades\Storage::disk('public')->url($admin->avatar_path)
                         : ''" :placeholder="$initials" :title="$admin->name" subtitle="Admin"
                         class="!w-9 !h-9 !bg-[#64748B] text-white shrink-0" />
-                    <span class="font-semibold text-gray-900 truncate" title="{{ $admin->name }}">{{ $admin->name }}</span>
+                    <span class="font-semibold text-gray-900 truncate" title="{{ $admin->name }}"></span>
                 </button>
             @endscope
             @scope('cell_username', $admin)
@@ -105,34 +107,47 @@
                 <span class="text-sm text-gray-600">{{ $admin->email ?? '-' }}</span>
             @endscope
             @scope('cell_status', $admin)
-                @if ($admin->isActive())
-                    <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
-                @else
-                    <x-mary-badge value="Nonaktif" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
-                @endif
+                <span>
+                    @if ($admin->isActive())
+                        <x-mary-badge value="Aktif"
+                            class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                    @else
+                        <x-mary-badge value="Nonaktif" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
+                    @endif
+                </span>
             @endscope
             @scope('cell_last_activity', $admin)
-                @if ($admin->last_activity)
-                    <span class="text-sm text-gray-600 whitespace-nowrap">
-                        {{ \Illuminate\Support\Carbon::createFromTimestamp($admin->last_activity)->format('d M Y H:i') }}
-                    </span>
-                @else
-                    <span class="text-sm text-gray-400">-</span>
-                @endif
+                <span>
+                    @if ($admin->last_activity)
+                        <span class="text-sm text-gray-600 whitespace-nowrap">
+                            {{ \Illuminate\Support\Carbon::createFromTimestamp($admin->last_activity)->format('d M Y H:i') }}
+                        </span>
+                    @else
+                        <span class="text-sm text-gray-400">-</span>
+                    @endif
+                </span>
             @endscope
             @scope('cell_actions', $admin)
                 <div class="flex items-center justify-end gap-1.5">
                     <x-mary-button icon="o-pencil-square" title="Edit Data"
                         link="{{ route('admins.edit', ['user' => $admin->id]) }}" wire:navigate
-                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" @click.stop />
                     @if ($admin->can_delete)
-                        <x-mary-button icon="o-trash" title="Hapus"
-                            wire:click="confirmDestroy({{ $admin->id }})"
-                            class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
+                        <x-mary-button icon="o-trash" title="Hapus" wire:click="confirmDestroy({{ $admin->id }})"
+                            class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" @click.stop />
                     @endif
                 </div>
             @endscope
         </x-mary-table>
+
+        <script>
+            document.addEventListener('row-click', function(event) {
+                var row = event.detail;
+                if (row && row.id) {
+                    @this.call('show', row.id);
+                }
+            });
+        </script>
 
         @if ($admins->total() > 0)
             <div class="mt-4">{{ $admins->links('pagination.table', ['label' => 'admin']) }}</div>

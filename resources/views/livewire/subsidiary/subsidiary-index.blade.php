@@ -40,25 +40,26 @@
     <x-mary-card shadow class="mb-6">
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari nama, NPWP, NIB, atau alamat..." wire:model.live.debounce.300ms="search"
-                icon="o-magnifying-glass" clearable class="w-full sm:w-72 lg:w-96" />
+                icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-96" />
             <x-mary-select wire:model.live="filterStatus" :options="[
                 ['id' => '', 'name' => 'Semua'],
                 ['id' => 'active', 'name' => 'Aktif'],
                 ['id' => 'inactive', 'name' => 'Nonaktif'],
             ]" class="w-44" />
-            <x-mary-button label="Tambah Anak Perusahaan" link="{{ route('superadmin.subsidiaries.create') }}"
-                icon="o-plus" class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto"
+            <x-mary-button label="Tambah Anak Perusahaan" link="{{ route('superadmin.subsidiaries.create') }}" icon="o-plus"
+                class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto"
                 wire:navigate />
         </div>
     </x-mary-card>
 
     <x-mary-card title="Daftar Anak Perusahaan" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$subsidiaries" container-class="overflow-visible" class="table-fixed w-full">
+        <x-mary-table :headers="$headers" :rows="$subsidiaries" :sort-by="$sortBy" container-class="overflow-visible" class="table-fixed w-full"
+            :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_no', $subsidiary)
                 <span class="text-sm text-gray-400">{{ $subsidiary->row_no }}</span>
             @endscope
             @scope('cell_name', $subsidiary)
-                <button type="button" wire:click="show({{ $subsidiary->id }})" title="Lihat Detail"
+                <button type="button" title="Lihat Detail"
                     class="flex items-center gap-2.5 min-w-0 text-left hover:text-[#0046FF] transition-colors">
                     <span
                         class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
@@ -74,23 +75,34 @@
                 <span class="text-sm text-gray-700">{{ $subsidiary->director_name }}</span>
             @endscope
             @scope('cell_status', $subsidiary)
-                @if ($subsidiary->isActive())
-                    <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
-                @else
-                    <x-mary-badge value="Nonaktif" class="bg-gray-100 text-gray-600 border-none badge-sm font-semibold" />
-                @endif
+                <span>
+                    @if ($subsidiary->isActive())
+                        <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                    @else
+                        <x-mary-badge value="Nonaktif" class="bg-gray-100 text-gray-600 border-none badge-sm font-semibold" />
+                    @endif
+                </span>
             @endscope
             @scope('cell_actions', $subsidiary)
                 <div class="flex items-center justify-end gap-1.5">
                     <x-mary-button icon="o-pencil-square" title="Edit data"
                         link="{{ route('superadmin.subsidiaries.edit', $subsidiary->id) }}" wire:navigate
-                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
+                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" @click.stop />
                     <x-mary-button icon="o-trash" title="Hapus"
                         wire:click="confirmDestroy({{ $subsidiary->id }})"
-                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
+                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" @click.stop />
                 </div>
             @endscope
         </x-mary-table>
+
+        <script>
+            document.addEventListener('row-click', function (event) {
+                var row = event.detail;
+                if (row && row.id) {
+                    @this.call('show', row.id);
+                }
+            });
+        </script>
 
         @if ($subsidiaries->total() > 0)
             <div>{{ $subsidiaries->links('pagination.table', ['label' => 'Anak Perusahaan']) }}</div>

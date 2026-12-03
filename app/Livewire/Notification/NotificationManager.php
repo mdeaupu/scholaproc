@@ -30,6 +30,10 @@ class NotificationManager extends Component
 
     public ?string $waPhoneName = null;
 
+    private const SORTABLE_COLUMNS = ['channel', 'recipient', 'status', 'created_at'];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public function mount(): void
     {
         $user = auth()->user();
@@ -144,17 +148,37 @@ class NotificationManager extends Component
         $this->detailNotification = Notification::with('procurementRequest.school', 'triggeredBy')
             ->findOrFail($notificationId);
 
-        if (! $this->detailNotification->isRead()) {
+        if (!$this->detailNotification->isRead()) {
             $this->detailNotification->markAsRead();
         }
 
         $this->showDetailModal = true;
     }
 
+    public function sortBy(string $column): void
+    {
+        if (!in_array($column, self::SORTABLE_COLUMNS, true)) {
+            return;
+        }
+
+        if ($this->sortBy['column'] === $column) {
+            $this->sortBy['direction'] = $this->sortBy['direction'] === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortBy = ['column' => $column, 'direction' => 'asc'];
+        }
+
+        $this->resetPage();
+    }
+
     public function render()
     {
+        $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
+            ? $this->sortBy['column']
+            : 'created_at';
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+
         $query = Notification::with('procurementRequest.school')
-            ->latest();
+            ->orderBy($sortColumn, $sortDirection);
 
         if ($this->statusFilter !== 'all') {
             $query->where('status', $this->statusFilter);
@@ -173,6 +197,13 @@ class NotificationManager extends Component
 
         $notifications = $query->paginate(15);
 
+        $firstItem = $notifications->firstItem();
+        if ($firstItem !== null) {
+            $notifications->getCollection()->each(function ($notif, int $index) use ($firstItem) {
+                $notif->setAttribute('row_no', $firstItem + $index);
+            });
+        }
+
         $stats = [
             'total' => Notification::count(),
             'pending' => Notification::pending()->count(),
@@ -184,13 +215,13 @@ class NotificationManager extends Component
             'notifications' => $notifications,
             'stats' => $stats,
             'headers' => [
-                ['key' => 'id', 'label' => '#'],
-                ['key' => 'channel', 'label' => 'Channel'],
-                ['key' => 'recipient', 'label' => 'Penerima'],
-                ['key' => 'message_content', 'label' => 'Pesan', 'sortable' => false],
-                ['key' => 'status', 'label' => 'Status'],
-                ['key' => 'created_at', 'label' => 'Waktu'],
-                ['key' => 'actions', 'label' => 'Aksi', 'sortable' => false],
+                ['key' => 'id', 'label' => 'No.', 'sortable' => false],
+                ['key' => 'message_content', 'label' => 'Judul Notifikasi', 'sortable' => false],
+                ['key' => 'channel', 'label' => 'Kategori', 'sortable' => true],
+                ['key' => 'recipient', 'label' => 'Penerima', 'sortable' => true],
+                ['key' => 'status', 'label' => 'Status', 'sortable' => true],
+                ['key' => 'created_at', 'label' => 'Waktu', 'sortable' => true],
+                ['key' => 'actions', 'label' => 'Aksi', 'class' => 'w-24 text-right pl-4', 'sortable' => false],
             ],
         ])->layout('layouts.app');
     }

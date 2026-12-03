@@ -1,355 +1,225 @@
 <div wire:poll.10s="pollNotifications" class="space-y-6">
-    {{-- Banner Status Koneksi WhatsApp (WAHA) --}}
-    @if ($waStatus === 'WORKING')
-        <div class="alert alert-success text-sm rounded-2xl">
-            <x-mary-icon name="o-check-circle" class="w-5 h-5" />
-            <span>
-                WhatsApp Terhubung
-                @if ($waPhoneName)
-                    — <strong>{{ $waPhoneName }}</strong>
-                @endif
+    {{-- Banner Status Koneksi WhatsApp (WAHA): disembunyikan saat sesi sudah terhubung --}}
+    @if ($waStatus !== 'WORKING')
+        @php
+            $waBanner = match ($waStatus) {
+                'SCAN_QR_CODE' => [
+                    'icon' => 'o-qr-code',
+                    'box' => 'border-amber-200 bg-amber-50',
+                    'iconBox' => 'bg-amber-100 text-amber-600',
+                    'title' => 'WhatsApp menunggu scan QR',
+                    'desc' => 'Pindai kode QR pada halaman session agar notifikasi WhatsApp dapat dikirim.',
+                ],
+                'STOPPED', 'TIMEOUT' => [
+                    'icon' => 'o-exclamation-triangle',
+                    'box' => 'border-red-200 bg-red-50',
+                    'iconBox' => 'bg-red-100 text-red-500',
+                    'title' => 'WhatsApp terputus',
+                    'desc' => 'Notifikasi WhatsApp tidak dapat dikirim sampai koneksi dipulihkan.',
+                ],
+                default => [
+                    'icon' => 'o-question-mark-circle',
+                    'box' => 'border-gray-200 bg-gray-50',
+                    'iconBox' => 'bg-gray-200 text-gray-500',
+                    'title' => 'Status WhatsApp tidak diketahui',
+                    'desc' => 'Pastikan server WAHA aktif, lalu klik Refresh untuk memeriksa ulang.',
+                ],
+            };
+            $isSuperAdmin = auth()->user()->isSuperAdmin();
+        @endphp
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border p-4 {{ $waBanner['box'] }}">
+            <span class="shrink-0 w-10 h-10 rounded-full flex items-center justify-center {{ $waBanner['iconBox'] }}">
+                <x-mary-icon :name="$waBanner['icon']" class="w-5 h-5" />
             </span>
-        </div>
-    @elseif ($waStatus === 'SCAN_QR_CODE')
-        <div class="alert alert-warning text-sm rounded-2xl">
-            <x-mary-icon name="o-qr-code" class="w-5 h-5" />
-            <span>WhatsApp Menunggu Scan QR</span>
-            @if (auth()->user()->isSuperAdmin())
-                <a href="{{ route('whatsapp.session') }}" class="link link-primary ml-2" wire:navigate>Buka Halaman
-                    Session</a>
-            @endif
-        </div>
-    @elseif ($waStatus === 'STOPPED' || $waStatus === 'TIMEOUT')
-        <div class="alert alert-error text-sm rounded-2xl">
-            <x-mary-icon name="o-exclamation-triangle" class="w-5 h-5" />
-            <span>WhatsApp Terputus. Notifikasi WhatsApp tidak dapat dikirim.</span>
-            @if (auth()->user()->isSuperAdmin())
-                <a href="{{ route('whatsapp.session') }}" class="link link-primary ml-2" wire:navigate>Buka Halaman
-                    Session</a>
-            @else
-                <span class="ml-1">Hubungi superadmin untuk memulihkan koneksi.</span>
-            @endif
-        </div>
-    @else
-        <div class="alert alert-warning text-sm rounded-2xl">
-            <x-mary-icon name="o-question-mark-circle" class="w-5 h-5" />
-            <span>Status WhatsApp tidak diketahui. Pastikan WAHA server aktif.</span>
-            @if (auth()->user()->isSuperAdmin())
-                <a href="{{ route('whatsapp.session') }}" class="link link-primary ml-2" wire:navigate>Buka Halaman
-                    Session</a>
-            @endif
+            <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-gray-900">{{ $waBanner['title'] }}</p>
+                <p class="text-xs text-gray-600 mt-0.5">
+                    {{ $waBanner['desc'] }}
+                    @if (!$isSuperAdmin && in_array($waStatus, ['STOPPED', 'TIMEOUT'], true))
+                        Hubungi superadmin untuk memulihkan koneksi.
+                    @endif
+                </p>
+            </div>
         </div>
     @endif
 
     {{-- Header Halaman --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Notifikasi</h1>
-            <p class="text-sm text-slate-500 mt-1">Riwayat notifikasi yang telah dikirim oleh sistem.</p>
-        </div>
+    <x-mary-header title="Notifikasi" subtitle="Riwayat notifikasi yang telah dikirim oleh sistem." />
 
-        <div class="flex items-center gap-2">
-            <x-mary-button label="Kirim Semua Menunggu" icon="o-paper-airplane"
-                class="btn-sm bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl shadow-xs"
-                wire:click="sendAllPending" spinner="sendAllPending" />
-        </div>
-    </div>
-
-    {{-- 4 Kartu Statistik KPI (Gaya Template: Ikon Pastel Bulat di Kiri + Angka & Persentase) --}}
+    {{-- Kartu Informasi --}}
     @php
         $totalNotif = (int) ($stats['total'] ?? 0);
         $sentNotif = (int) ($stats['sent'] ?? 0);
         $failedNotif = (int) ($stats['failed'] ?? 0);
         $pendingNotif = (int) ($stats['pending'] ?? 0);
 
-        $sentPct = $totalNotif > 0 ? number_format(($sentNotif / $totalNotif) * 100, 1) : '0.0';
-        $failedPct = $totalNotif > 0 ? number_format(($failedNotif / $totalNotif) * 100, 1) : '0.0';
-        $pendingPct = $totalNotif > 0 ? number_format(($pendingNotif / $totalNotif) * 100, 1) : '0.0';
+        $percent = fn(int $count): string => number_format(
+            $totalNotif > 0 ? ($count * 100) / $totalNotif : 0,
+            1,
+            ',',
+            '.',
+        );
     @endphp
 
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {{-- Kartu 1: Total Terkirim --}}
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center gap-4">
-            <div class="w-12 h-12 rounded-full bg-blue-50 text-[#0046FF] flex items-center justify-center shrink-0">
-                <x-mary-icon name="o-paper-airplane" class="w-6 h-6 -rotate-12" />
-            </div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+            <span
+                class="shrink-0 w-12 h-12 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+                <x-mary-icon name="o-bell" class="w-6 h-6" />
+            </span>
             <div class="min-w-0">
-                <p class="text-xs font-semibold text-slate-500">Total Terkirim</p>
-                <p class="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-                    {{ number_format($totalNotif, 0, ',', '.') }}
-                </p>
+                <p class="text-sm text-gray-500">Total Notifikasi</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ number_format($totalNotif, 0, ',', '.') }}</p>
+                <p class="text-xs text-gray-400 mt-1">WhatsApp dan Email</p>
             </div>
         </div>
 
-        {{-- Kartu 2: Berhasil Terkirim --}}
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center gap-4">
-            <div
-                class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+            <span class="shrink-0 w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center">
                 <x-mary-icon name="o-check-circle" class="w-6 h-6" />
-            </div>
+            </span>
             <div class="min-w-0">
-                <p class="text-xs font-semibold text-slate-500">Berhasil Terkirim</p>
-                <div class="flex items-center gap-2.5 mt-0.5">
-                    <p class="text-2xl font-extrabold text-slate-900 tracking-tight">
-                        {{ number_format($sentNotif, 0, ',', '.') }}
-                    </p>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-600">
-                        {{ $sentPct }}%
-                    </span>
-                </div>
+                <p class="text-sm text-gray-500">Berhasil Terkirim</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ number_format($sentNotif, 0, ',', '.') }}</p>
+                <p class="text-xs text-gray-400 mt-1">{{ $percent($sentNotif) }}% dari total</p>
             </div>
         </div>
 
-        {{-- Kartu 3: Gagal Terkirim --}}
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center gap-4">
-            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+            <span class="shrink-0 w-12 h-12 rounded-full bg-red-100 text-red-500 flex items-center justify-center">
                 <x-mary-icon name="o-x-circle" class="w-6 h-6" />
-            </div>
+            </span>
             <div class="min-w-0">
-                <p class="text-xs font-semibold text-slate-500">Gagal Terkirim</p>
-                <div class="flex items-center gap-2.5 mt-0.5">
-                    <p class="text-2xl font-extrabold text-slate-900 tracking-tight">
-                        {{ number_format($failedNotif, 0, ',', '.') }}
-                    </p>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-500">
-                        {{ $failedPct }}%
-                    </span>
-                </div>
+                <p class="text-sm text-gray-500">Gagal Terkirim</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ number_format($failedNotif, 0, ',', '.') }}</p>
+                <p class="text-xs text-gray-400 mt-1">{{ $percent($failedNotif) }}% dari total</p>
             </div>
         </div>
 
-        {{-- Kartu 4: Menunggu --}}
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center gap-4">
-            <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
+            <span class="shrink-0 w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
                 <x-mary-icon name="o-clock" class="w-6 h-6" />
-            </div>
+            </span>
             <div class="min-w-0">
-                <p class="text-xs font-semibold text-slate-500">Menunggu</p>
-                <div class="flex items-center gap-2.5 mt-0.5">
-                    <p class="text-2xl font-extrabold text-slate-900 tracking-tight">
-                        {{ number_format($pendingNotif, 0, ',', '.') }}
-                    </p>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600">
-                        {{ $pendingPct }}%
-                    </span>
-                </div>
+                <p class="text-sm text-gray-500">Menunggu</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ number_format($pendingNotif, 0, ',', '.') }}</p>
+                <p class="text-xs text-gray-400 mt-1">{{ $percent($pendingNotif) }}% dari total</p>
             </div>
         </div>
     </div>
 
-    {{-- Bar Pencarian, Filter Status & Channel, serta Tombol Refresh --}}
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
-        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
-            <div class="flex-1 min-w-0">
-                <x-mary-input placeholder="Cari judul notifikasi atau penerima..." wire:model.live="search"
-                    icon="o-magnifying-glass" class="input-sm bg-white text-slate-900 w-full" />
-            </div>
-
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                <select
-                    class="select select-bordered select-sm bg-white text-slate-900 [color-scheme:light] [&>option]:bg-white [&>option]:text-slate-900 w-full sm:w-44"
-                    wire:model.live="statusFilter">
-                    <option value="all">Semua Status</option>
-                    <option value="sent">Terkirim</option>
-                    <option value="failed">Gagal</option>
-                    <option value="pending">Menunggu</option>
-                </select>
-
-                <select
-                    class="select select-bordered select-sm bg-white text-slate-900 [color-scheme:light] [&>option]:bg-white [&>option]:text-slate-900 w-full sm:w-44"
-                    wire:model.live="channelFilter">
-                    <option value="all">Semua Channel</option>
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="email">Email</option>
-                </select>
-
-                <button type="button" wire:click="pollNotifications"
-                    class="btn btn-sm h-9 px-4 bg-[#0046FF] hover:bg-[#0036CC] border-0 text-white font-semibold rounded-xl shadow-sm inline-flex items-center justify-center gap-2">
-                    <x-mary-icon name="o-arrow-path" class="w-4 h-4" wire:loading.class="animate-spin"
-                        wire:target="pollNotifications" />
-                    <span>Refresh</span>
-                </button>
+    {{-- Pencarian & Filter --}}
+    <x-mary-card shadow>
+        <div class="flex flex-wrap items-center gap-3">
+            <x-mary-input placeholder="Cari pesan atau penerima..." wire:model.live.debounce.300ms="search"
+                icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-80" />
+            <x-mary-select wire:model.live="statusFilter" :options="[
+                ['id' => 'all', 'name' => 'Semua Status'],
+                ['id' => 'sent', 'name' => 'Terkirim'],
+                ['id' => 'failed', 'name' => 'Gagal'],
+                ['id' => 'pending', 'name' => 'Menunggu'],
+            ]" class="w-40" />
+            <x-mary-select wire:model.live="channelFilter" :options="[
+                ['id' => 'all', 'name' => 'Semua Channel'],
+                ['id' => 'whatsapp', 'name' => 'WhatsApp'],
+                ['id' => 'email', 'name' => 'Email'],
+            ]" class="w-40" />
+            <div class="flex flex-wrap items-center gap-3 ml-auto">
+                <x-mary-button label="Kirim Semua Menunggu" icon="o-paper-airplane" wire:click="sendAllPending"
+                    spinner="sendAllPending"
+                    class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200" />
+                <x-mary-button label="Refresh" icon="o-arrow-path" wire:click="pollNotifications"
+                    spinner="pollNotifications" class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none" />
             </div>
         </div>
-    </div>
+    </x-mary-card>
 
     {{-- Tabel Daftar Notifikasi --}}
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
-        <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-4">Daftar Notifikasi</h2>
-
-        <div class="overflow-x-auto rounded-xl border border-slate-200/70">
-            <table class="table table-sm">
-                <thead class="bg-[#F4F7FE] text-slate-700 text-xs">
-                    <tr>
-                        <th class="w-14">No.</th>
-                        <th>Judul Notifikasi</th>
-                        <th>Kategori</th>
-                        <th>Penerima</th>
-                        <th>Status</th>
-                        <th>Tanggal Dikirim</th>
-                        <th>Waktu</th>
-                        <th class="text-center w-16">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($notifications as $index => $notif)
-                        @php
-                            $rowNumber =
-                                method_exists($notifications, 'firstItem') && $notifications->firstItem()
-                                    ? $notifications->firstItem() + $index
-                                    : $index + 1;
-                            $displayDate = $notif->sent_at ?? $notif->created_at;
-                        @endphp
-                        <tr
-                            class="{{ $notif->read_at === null ? 'bg-blue-50/30 hover:bg-blue-50/50' : 'hover:bg-slate-50/80' }}">
-                            <td class="text-slate-600 font-medium">{{ $rowNumber }}</td>
-
-                            <td>
-                                <div class="flex items-start gap-2">
-                                    @if ($notif->read_at === null)
-                                        <span class="w-2 h-2 rounded-full bg-[#0046FF] mt-1.5 shrink-0"
-                                            title="Belum dibaca"></span>
-                                    @endif
-                                    <div class="min-w-0">
-                                        <button type="button" wire:click="showDetail({{ $notif->id }})"
-                                            class="text-left text-sm font-medium text-slate-900 hover:text-[#0046FF] transition-colors line-clamp-1"
-                                            title="Klik untuk melihat detail">
-                                            {{ Str::limit($notif->message_content, 65) }}
-                                        </button>
-                                        @if ($notif->status === 'failed' && $notif->error_message)
-                                            <p class="text-xs text-rose-500 mt-0.5 line-clamp-1"
-                                                title="{{ $notif->error_message }}">
-                                                {{ Str::limit($notif->error_message, 50) }}
-                                            </p>
-                                        @endif
-                                    </div>
-                                </div>
-                            </td>
-
-                            <td>
-                                @if ($notif->channel === 'whatsapp')
-                                    <span
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700">
-                                        WhatsApp
-                                    </span>
-                                @else
-                                    <span
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#0046FF]">
-                                        Email
-                                    </span>
-                                @endif
-                            </td>
-
-                            <td>
-                                <span class="text-sm font-medium text-slate-800">{{ $notif->recipient }}</span>
-                                @if ($notif->procurementRequest)
-                                    <span class="block text-xs text-slate-400">Pengadaan
-                                        #{{ $notif->procurement_request_id }}</span>
-                                @endif
-                            </td>
-
-                            <td>
-                                @if ($notif->status === 'sent')
-                                    <span
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-600">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        Terkirim
-                                    </span>
-                                @elseif ($notif->status === 'failed')
-                                    <span
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-600">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                                        Gagal
-                                    </span>
-                                @else
-                                    <span
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-600">
-                                        <x-mary-icon name="o-clock" class="w-3.5 h-3.5" />
-                                        Menunggu
-                                    </span>
-                                @endif
-                            </td>
-
-                            <td class="whitespace-nowrap text-sm text-slate-700">
-                                {{ $displayDate->translatedFormat('d M Y') }}
-                            </td>
-
-                            <td class="whitespace-nowrap text-sm text-slate-600">
-                                {{ $displayDate->format('H:i') }}
-                            </td>
-
-                            <td class="text-center">
-                                <x-mary-dropdown right>
-                                    <x-slot:trigger>
-                                        <button type="button"
-                                            class="btn btn-ghost btn-xs btn-square text-slate-500 hover:text-slate-900"
-                                            title="Aksi">
-                                            <x-mary-icon name="o-ellipsis-vertical" class="w-4 h-4" />
-                                        </button>
-                                    </x-slot:trigger>
-
-                                    <li>
-                                        <button type="button" wire:click="showDetail({{ $notif->id }})"
-                                            class="flex items-center gap-2 text-xs font-medium text-slate-700">
-                                            <x-mary-icon name="o-document-text" class="w-4 h-4 text-slate-500" />
-                                            <span>Detail Notifikasi</span>
-                                        </button>
-                                    </li>
-
-                                    <li>
-                                        <button type="button" wire:click="toggleRead({{ $notif->id }})"
-                                            class="flex items-center gap-2 text-xs font-medium text-slate-700">
-                                            <x-mary-icon name="{{ $notif->isRead() ? 'o-eye-slash' : 'o-eye' }}"
-                                                class="w-4 h-4 {{ $notif->isRead() ? 'text-slate-400' : 'text-amber-600' }}" />
-                                            <span>{{ $notif->isRead() ? 'Tandai Belum Dibaca' : 'Tandai Sudah Dibaca' }}</span>
-                                        </button>
-                                    </li>
-
-                                    @if ($notif->status !== 'sent')
-                                        <li>
-                                            <button type="button" wire:click="resend({{ $notif->id }})"
-                                                class="flex items-center gap-2 text-xs font-medium text-[#0046FF]">
-                                                <x-mary-icon name="o-arrow-path" class="w-4 h-4" />
-                                                <span>Kirim Ulang</span>
-                                            </button>
-                                        </li>
-                                    @endif
-
-                                    <li>
-                                        <button type="button" wire:click="openDeleteModal({{ $notif->id }})"
-                                            class="flex items-center gap-2 text-xs font-medium text-rose-600">
-                                            <x-mary-icon name="o-trash" class="w-4 h-4" />
-                                            <span>Hapus</span>
-                                        </button>
-                                    </li>
-                                </x-mary-dropdown>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="text-center text-slate-400 py-8">
-                                Tidak ada data notifikasi yang ditemukan.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        {{-- Footer Paginasi --}}
-        @if (method_exists($notifications, 'total'))
-            <div
-                class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 pt-2 text-xs text-slate-500">
-                <div>
-                    Menampilkan {{ $notifications->firstItem() ?? 0 }}–{{ $notifications->lastItem() ?? 0 }} dari
-                    {{ $notifications->total() }} data
+    <x-mary-card title="Daftar Notifikasi" separator shadow>
+        <x-mary-table :headers="$headers" :rows="$notifications" :sort-by="$sortBy" container-class="overflow-visible"
+            class="table-fixed w-full" :no-hover="true" :row-decoration="['bg-blue-50/30' => fn($notif) => $notif->read_at === null, 'hover:bg-slate-50' => fn() => true]"
+            @row-click="$wire.showDetail($event.detail.id)">
+            @scope('cell_id', $notif)
+                <span class="text-sm text-gray-400">{{ $notif->row_no }}</span>
+            @endscope
+            @scope('cell_message_content', $notif)
+                <div class="flex items-start gap-2.5 min-w-0">
+                    <span
+                        class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+                        <x-mary-icon
+                            name="{{ $notif->channel === 'whatsapp' ? 'o-chat-bubble-left-right' : 'o-envelope' }}"
+                            class="w-4 h-4" />
+                    </span>
+                    <div class="min-w-0">
+                        <button type="button" wire:click="showDetail({{ $notif->id }})" @click.stop
+                            class="flex items-center gap-2 max-w-full text-left text-sm text-gray-900 hover:text-[#0046FF] transition-colors {{ $notif->read_at === null ? 'font-semibold' : 'font-medium' }}"
+                            title="Klik untuk melihat detail">
+                            @if ($notif->read_at === null)
+                                <span class="w-2 h-2 rounded-full bg-[#0046FF] shrink-0" title="Belum dibaca"></span>
+                            @endif
+                            <span class="truncate">{{ Str::limit($notif->message_content, 65) }}</span>
+                        </button>
+                        @if ($notif->status === 'failed' && $notif->error_message)
+                            <p class="text-xs text-red-500 mt-0.5 truncate" title="{{ $notif->error_message }}">
+                                {{ Str::limit($notif->error_message, 50) }}
+                            </p>
+                        @endif
+                    </div>
                 </div>
-                <div>
-                    {{ $notifications->links() }}
+            @endscope
+            @scope('cell_channel', $notif)
+                @if ($notif->channel === 'whatsapp')
+                    <x-mary-badge value="WhatsApp" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                @else
+                    <x-mary-badge value="Email" class="bg-blue-100 text-blue-700 border-none badge-sm font-semibold" />
+                @endif
+            @endscope
+            @scope('cell_recipient', $notif)
+                <span class="block truncate text-sm font-medium text-gray-800"
+                    title="{{ $notif->recipient }}">{{ $notif->recipient }}</span>
+                @if ($notif->procurementRequest)
+                    <span class="block text-xs text-gray-400">Pengadaan
+                        #{{ $notif->procurement_request_id }}</span>
+                @endif
+            @endscope
+            @scope('cell_status', $notif)
+                @if ($notif->status === 'sent')
+                    <x-mary-badge value="Terkirim" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                @elseif ($notif->status === 'failed')
+                    <x-mary-badge value="Gagal" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
+                @else
+                    <x-mary-badge value="Menunggu" class="bg-amber-100 text-amber-700 border-none badge-sm font-semibold" />
+                @endif
+            @endscope
+            @scope('cell_created_at', $notif)
+                @php
+                    $displayDate = $notif->sent_at ?? $notif->created_at;
+                @endphp
+                <span class="text-sm text-gray-600 whitespace-nowrap">
+                    {{ $displayDate->translatedFormat('d M Y') }} · {{ $displayDate->format('H:i') }}
+                </span>
+            @endscope
+            @scope('cell_actions', $notif)
+                <div class="flex items-center justify-end gap-1.5">
+                    @if ($notif->status !== 'sent')
+                        <x-mary-button icon="o-arrow-path" title="Kirim Ulang" wire:click="resend({{ $notif->id }})"
+                            class="btn-ghost btn-sm btn-square text-[#0046FF] hover:bg-blue-50" @click.stop />
+                    @endif
+                    <x-mary-button icon="o-trash" title="Hapus" wire:click="openDeleteModal({{ $notif->id }})"
+                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" @click.stop />
                 </div>
-            </div>
+            @endscope
+        </x-mary-table>
+
+        @if (method_exists($notifications, 'total') && $notifications->total() > 0)
+            <div>{{ $notifications->links('pagination.table') }}</div>
         @endif
-    </div>
+    </x-mary-card>
 
     {{-- Modal Konfirmasi Hapus --}}
     <x-mary-modal wire:model="showDeleteModal" title="Hapus Notifikasi">

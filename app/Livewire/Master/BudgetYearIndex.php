@@ -30,6 +30,10 @@ class BudgetYearIndex extends Component
 
     public bool $is_active = false;
 
+    private const SORTABLE_COLUMNS = ['name', 'start_date', 'end_date', 'is_active', 'created_at'];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public function mount(): void
     {
         $this->authorizeSuperAdmin();
@@ -41,6 +45,11 @@ class BudgetYearIndex extends Component
     }
 
     public function updatingFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSortBy(): void
     {
         $this->resetPage();
     }
@@ -159,6 +168,11 @@ class BudgetYearIndex extends Component
             'inactive' => (clone $baseQuery)->where('is_active', false)->count(),
         ];
 
+        $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
+            ? $this->sortBy['column']
+            : 'created_at';
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+
         $budgetYears = (clone $baseQuery)
             ->when($this->search, function (Builder $query) {
                 $query->where(function (Builder $query) {
@@ -169,7 +183,7 @@ class BudgetYearIndex extends Component
             })
             ->when($this->filterStatus === 'active', fn (Builder $query) => $query->where('is_active', true))
             ->when($this->filterStatus === 'inactive', fn (Builder $query) => $query->where('is_active', false))
-            ->orderByDesc('start_date')
+            ->orderBy($sortColumn, $sortDirection)
             ->paginate(10);
 
         if ($budgetYears->firstItem() !== null) {
@@ -179,12 +193,13 @@ class BudgetYearIndex extends Component
         }
 
         $headers = [
-            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14'],
-            ['key' => 'name', 'label' => 'Tahun Anggaran'],
-            ['key' => 'start_date', 'label' => 'Tanggal Mulai'],
-            ['key' => 'end_date', 'label' => 'Tanggal Selesai'],
-            ['key' => 'is_active', 'label' => 'Status'],
-            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16'],
+            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14', 'sortable' => false],
+            ['key' => 'name', 'label' => 'Tahun Anggaran', 'sortable' => true],
+            ['key' => 'start_date', 'label' => 'Tanggal Mulai', 'sortable' => true],
+            ['key' => 'end_date', 'label' => 'Tanggal Selesai', 'sortable' => true],
+            ['key' => 'is_active', 'label' => 'Status', 'sortable' => true],
+            ['key' => 'created_at', 'label' => 'Dibuat', 'sortable' => true],
+            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16', 'sortable' => false],
         ];
 
         return view('livewire.master.budget-year-index', [

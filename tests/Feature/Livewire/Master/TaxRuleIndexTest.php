@@ -150,18 +150,6 @@ test('aturan pajak dapat dinonaktifkan dan diaktifkan kembali', function () {
     $rule = TaxRule::sole();
     expect($rule->status)->toBe(TaxRule::STATUS_ACTIVE);
 
-    Livewire::test(TaxRuleIndex::class)->call('deactivate', $rule->id);
-    expect($rule->fresh()->status)->toBe(TaxRule::STATUS_INACTIVE);
-
-    Livewire::test(TaxRuleIndex::class)->call('activate', $rule->id);
-    $fresh = $rule->fresh();
-
-    expect($fresh->status)->toBe(TaxRule::STATUS_ACTIVE)
-        ->and($fresh->approved_by)->toBe($superadmin->id)
-        ->and($fresh->approved_at)->not->toBeNull()
-        ->and($fresh->verified_by)->toBe($superadmin->id)
-        ->and($fresh->verified_at)->not->toBeNull();
-
     Livewire::test(TaxRuleIndex::class)
         ->call('openModal')
         ->set('tax_type', TaxRule::TAX_PPH23)

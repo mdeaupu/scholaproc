@@ -46,7 +46,7 @@
     <x-mary-card shadow class="mb-6">
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari nama, dasar hukum, atau tipe transaksi..." wire:model.live.debounce.300ms="search"
-                icon="o-magnifying-glass" clearable class="w-full sm:w-80 lg:w-[26rem]" />
+                icon="o-magnifying-glass" class="w-full sm:w-80 lg:w-[26rem]" />
             <x-mary-select wire:model.live="filterType" :options="[
                 ['id' => '', 'name' => 'Semua Tipe'],
                 ['id' => 'ppn', 'name' => 'PPN'],
@@ -65,7 +65,7 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Aturan Pajak" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$taxRules" container-class="overflow-visible" class="w-full">
+        <x-mary-table :headers="$headers" :rows="$taxRules" :sort-by="$sortBy" container-class="overflow-visible" class="w-full">
             @scope('cell_row_no', $rule)
                 <span class="text-sm text-gray-400">{{ $rule->row_no }}</span>
             @endscope

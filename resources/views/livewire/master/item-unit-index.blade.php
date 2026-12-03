@@ -43,7 +43,7 @@
     <x-mary-card shadow class="mb-6">
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari nama satuan..." wire:model.live.debounce.300ms="search"
-                icon="o-magnifying-glass" clearable class="w-full sm:w-80 lg:w-[28rem]" />
+                icon="o-magnifying-glass" class="w-full sm:w-80 lg:w-[28rem]" />
             <x-mary-select wire:model.live="filterStatus" :options="[
                 ['id' => '', 'name' => 'Semua'],
                 ['id' => 'active', 'name' => 'Aktif'],
@@ -55,7 +55,7 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Satuan Barang" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$units" container-class="overflow-visible" class="w-full">
+        <x-mary-table :headers="$headers" :rows="$units" :sort-by="$sortBy" container-class="overflow-visible" class="w-full">
             @scope('cell_row_no', $unit)
                 <span class="text-sm text-gray-400">{{ $unit->row_no }}</span>
             @endscope

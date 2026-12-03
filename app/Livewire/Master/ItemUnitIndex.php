@@ -25,6 +25,10 @@ class ItemUnitIndex extends Component
 
     public bool $is_active = true;
 
+    private const SORTABLE_COLUMNS = ['name', 'is_active', 'created_at'];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public function mount(): void
     {
         $this->authorizeSuperAdmin();
@@ -36,6 +40,11 @@ class ItemUnitIndex extends Component
     }
 
     public function updatingFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSortBy(): void
     {
         $this->resetPage();
     }
@@ -119,13 +128,18 @@ class ItemUnitIndex extends Component
             'inactive' => (clone $baseQuery)->where('is_active', false)->count(),
         ];
 
+        $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
+            ? $this->sortBy['column']
+            : 'created_at';
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+
         $units = (clone $baseQuery)
             ->when($this->search, function (Builder $query) {
                 $query->where('name', 'like', '%'.$this->search.'%');
             })
             ->when($this->filterStatus === 'active', fn (Builder $query) => $query->where('is_active', true))
             ->when($this->filterStatus === 'inactive', fn (Builder $query) => $query->where('is_active', false))
-            ->latest()
+            ->orderBy($sortColumn, $sortDirection)
             ->paginate(10);
 
         if ($units->firstItem() !== null) {
@@ -135,10 +149,11 @@ class ItemUnitIndex extends Component
         }
 
         $headers = [
-            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14'],
-            ['key' => 'name', 'label' => 'Nama Satuan'],
-            ['key' => 'is_active', 'label' => 'Status'],
-            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16'],
+            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14', 'sortable' => false],
+            ['key' => 'name', 'label' => 'Nama Satuan', 'sortable' => true],
+            ['key' => 'is_active', 'label' => 'Status', 'sortable' => true],
+            ['key' => 'created_at', 'label' => 'Dibuat', 'sortable' => true],
+            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16', 'sortable' => false],
         ];
 
         return view('livewire.master.item-unit-index', [

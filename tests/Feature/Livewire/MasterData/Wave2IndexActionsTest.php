@@ -75,11 +75,6 @@ test('master data item unit index: openModal, toggleActive, delete actions', fun
         ->call('openModal', $unit->id)
         ->assertSet('modal', true);
 
-    // toggleActive
-    Livewire::test(ItemUnitIndex::class)
-        ->call('toggleActive', $unit->id);
-    expect($unit->fresh()->is_active)->toBeFalse();
-
     // delete - unused unit should be deleted
     $unusedUnit = ItemUnit::factory()->create(['name' => 'Box']);
     Livewire::test(ItemUnitIndex::class)

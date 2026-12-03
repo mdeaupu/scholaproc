@@ -53,6 +53,10 @@ class TaxRuleIndex extends Component
 
     public bool $is_active = true;
 
+    private const SORTABLE_COLUMNS = ['tax_type', 'name', 'rate', 'status', 'created_at'];
+
+    public array $sortBy = ['column' => 'created_at', 'direction' => 'desc'];
+
     public function mount(): void
     {
         $this->authorizeSuperAdmin();
@@ -74,6 +78,11 @@ class TaxRuleIndex extends Component
     }
 
     public function updatingFilterSubsidiary(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSortBy(): void
     {
         $this->resetPage();
     }
@@ -241,6 +250,11 @@ class TaxRuleIndex extends Component
             TaxRule::TAX_PPH23 => 'PPh 23',
         ];
 
+        $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
+            ? $this->sortBy['column']
+            : 'created_at';
+        $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+
         $taxRules = TaxRule::query()
             ->when($this->search !== '', function (Builder $query): void {
                 $query->where(function (Builder $query): void {
@@ -258,7 +272,7 @@ class TaxRuleIndex extends Component
                 fn (Builder $query): Builder => $query->where('subsidiary_id', (int) $this->filterSubsidiary)
             )
             ->with('subsidiary')
-            ->orderByDesc('id')
+            ->orderBy($sortColumn, $sortDirection)
             ->paginate(10);
 
         if ($taxRules->firstItem() !== null) {
@@ -276,13 +290,14 @@ class TaxRuleIndex extends Component
             : User::query()->whereIn('id', $userIds)->pluck('name', 'id');
 
         $headers = [
-            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14'],
-            ['key' => 'tax_type', 'label' => 'Tipe'],
-            ['key' => 'name', 'label' => 'Nama Aturan'],
+            ['key' => 'row_no', 'label' => 'No.', 'class' => 'w-14', 'sortable' => false],
+            ['key' => 'tax_type', 'label' => 'Tipe', 'sortable' => true],
+            ['key' => 'name', 'label' => 'Nama Aturan', 'sortable' => true],
             ['key' => 'entity', 'label' => 'Anak Perusahaan', 'class' => 'min-w-40'],
-            ['key' => 'rate', 'label' => 'Tarif'],
-            ['key' => 'status', 'label' => 'Status', 'class' => 'min-w-48'],
-            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16'],
+            ['key' => 'rate', 'label' => 'Tarif', 'sortable' => true],
+            ['key' => 'status', 'label' => 'Status', 'class' => 'min-w-48', 'sortable' => true],
+            ['key' => 'created_at', 'label' => 'Dibuat', 'sortable' => true],
+            ['key' => 'actions', 'label' => 'Aksi', 'class' => 'text-right w-16', 'sortable' => false],
         ];
 
         $categoryOptions = $this->optionsWithAll(

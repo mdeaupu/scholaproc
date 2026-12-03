@@ -1,10 +1,6 @@
 <div class="space-y-6">
     {{-- Header Halaman --}}
-    <x-mary-header title="Laporan Pengadaan" :subtitle="'Lihat dan unduh laporan terkait pengadaan barang sekolah · ' .
-        $this->periodLabel() .
-        ' (' .
-        number_format($summary['total_transactions'], 0, ',', '.') .
-        ' transaksi)'" />
+    <x-mary-header title="Laporan" :subtitle="'Lihat dan unduh laporan terkait pengadaan barang sekolah.'" />
 
     {{-- Kartu Informasi --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

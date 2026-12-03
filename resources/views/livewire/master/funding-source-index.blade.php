@@ -1,6 +1,5 @@
 <div>
-    <x-mary-header title="Manajemen Sumber Dana"
-        subtitle="Kelola sumber dana yang dapat digunakan dalam pengajuan pengadaan." />
+    <x-mary-header title="Sumber Dana" subtitle="Kelola sumber dana yang dapat digunakan dalam pengajuan pengadaan." />
 
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
@@ -55,7 +54,8 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Sumber Dana" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$sources" :sort-by="$sortBy" container-class="overflow-visible" class="w-full">
+        <x-mary-table :headers="$headers" :rows="$sources" :sort-by="$sortBy" container-class="overflow-visible"
+            class="w-full">
             @scope('cell_row_no', $source)
                 <span class="text-sm text-gray-400">{{ $source->row_no }}</span>
             @endscope
@@ -74,11 +74,8 @@
                     <x-mary-button icon="o-pencil-square" title="Edit Sumber Dana"
                         wire:click="openModal({{ $source->id }})"
                         class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    <x-mary-button :title="$source->is_active ? 'Nonaktifkan' : 'Aktifkan'" :icon="$source->is_active ? 'o-eye-slash' : 'o-eye'"
-                        wire:click="toggleActive({{ $source->id }})"
-                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    <x-mary-button title="Hapus" icon="o-trash"
-                        wire:click="delete({{ $source->id }})" wire:confirm="Yakin ingin menghapus sumber dana ini?"
+                    <x-mary-button title="Hapus" icon="o-trash" wire:click="delete({{ $source->id }})"
+                        wire:confirm="Yakin ingin menghapus sumber dana ini?"
                         class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>
             @endscope

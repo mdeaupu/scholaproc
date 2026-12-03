@@ -1,5 +1,5 @@
 <div>
-    <x-mary-header title="Manajemen Tahun Anggaran" subtitle="Kelola periode anggaran dan rentang tanggal pengadaan." />
+    <x-mary-header title="Tahun Anggaran" subtitle="Kelola periode anggaran dan rentang tanggal pengadaan." />
 
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
@@ -54,7 +54,8 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Tahun Anggaran" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$budgetYears" :sort-by="$sortBy" container-class="overflow-visible" class="w-full">
+        <x-mary-table :headers="$headers" :rows="$budgetYears" :sort-by="$sortBy" container-class="overflow-visible"
+            class="w-full">
             @scope('cell_row_no', $year)
                 <span class="text-sm text-gray-400">{{ $year->row_no }}</span>
             @endscope
@@ -85,8 +86,7 @@
                             wire:confirm="Aktifkan tahun ini? Tahun anggaran lain akan otomatis dinonaktifkan."
                             class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
                     @endif
-                    <x-mary-button title="Hapus" icon="o-trash"
-                        wire:click="delete({{ $year->id }})"
+                    <x-mary-button title="Hapus" icon="o-trash" wire:click="delete({{ $year->id }})"
                         wire:confirm="Yakin ingin menghapus tahun anggaran ini?"
                         class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>

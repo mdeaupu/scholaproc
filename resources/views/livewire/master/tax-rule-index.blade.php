@@ -1,14 +1,17 @@
 <div>
-    <x-mary-header title="Manajemen Aturan Pajak" subtitle="Kelola aturan PPN, PPh 22, dan PPh 23 untuk evaluasi pajak transaksi." />
+    <x-mary-header title="Aturan Pajak"
+        subtitle="Kelola aturan PPN, PPh 22, dan PPh 23 untuk evaluasi pajak transaksi." />
 
     <x-mary-card shadow class="mb-6">
         <div class="flex items-start gap-3 mb-4">
-            <span class="shrink-0 w-10 h-10 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+            <span
+                class="shrink-0 w-10 h-10 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
                 <x-mary-icon name="o-shield-check" class="w-5 h-5" />
             </span>
             <div class="min-w-0">
                 <h3 class="font-bold text-gray-900">Kelengkapan Aturan Wajib (PPN · PPh 22 · PPh 23)</h3>
-                <p class="text-xs text-gray-500 mt-0.5">Sel hijau berarti satu aturan aktif siap pakai; sel oranye perlu ditindaklanjuti sebelum evaluasi pajak transaksi.</p>
+                <p class="text-xs text-gray-500 mt-0.5">Sel hijau berarti satu aturan aktif siap pakai; sel oranye perlu
+                    ditindaklanjuti sebelum evaluasi pajak transaksi.</p>
             </div>
         </div>
         <div class="overflow-x-auto">
@@ -24,15 +27,19 @@
                 <tbody>
                     @foreach ($coverageRows as $coverageRow)
                         <tr wire:key="coverage-{{ $loop->index }}">
-                            <td class="text-sm font-semibold text-gray-700 whitespace-nowrap py-2 pr-6">{{ $coverageRow['label'] }}</td>
+                            <td class="text-sm font-semibold text-gray-700 whitespace-nowrap py-2 pr-6">
+                                {{ $coverageRow['label'] }}</td>
                             @foreach ($coverageRow['cells'] as $coverageCell)
                                 <td class="py-2 pr-6">
                                     @if ($coverageCell['state'] === 'ok')
-                                        <span class="badge badge-sm border-none font-semibold bg-green-100 text-green-700 whitespace-nowrap">{{ $coverageCell['label'] }}</span>
+                                        <span
+                                            class="badge badge-sm border-none font-semibold bg-green-100 text-green-700 whitespace-nowrap">{{ $coverageCell['label'] }}</span>
                                     @elseif ($coverageCell['state'] === 'missing')
-                                        <span class="badge badge-sm border-none font-semibold bg-red-100 text-red-600 whitespace-nowrap">{{ $coverageCell['label'] }}</span>
+                                        <span
+                                            class="badge badge-sm border-none font-semibold bg-red-100 text-red-600 whitespace-nowrap">{{ $coverageCell['label'] }}</span>
                                     @else
-                                        <span class="badge badge-sm border-none font-semibold bg-amber-100 text-amber-700 whitespace-nowrap">{{ $coverageCell['label'] }}</span>
+                                        <span
+                                            class="badge badge-sm border-none font-semibold bg-amber-100 text-amber-700 whitespace-nowrap">{{ $coverageCell['label'] }}</span>
                                     @endif
                                 </td>
                             @endforeach
@@ -45,8 +52,8 @@
 
     <x-mary-card shadow class="mb-6">
         <div class="flex flex-wrap items-center gap-3">
-            <x-mary-input placeholder="Cari nama, dasar hukum, atau tipe transaksi..." wire:model.live.debounce.300ms="search"
-                icon="o-magnifying-glass" class="w-full sm:w-80 lg:w-[26rem]" />
+            <x-mary-input placeholder="Cari nama, dasar hukum, atau tipe transaksi..."
+                wire:model.live.debounce.300ms="search" icon="o-magnifying-glass" class="w-full sm:w-80 lg:w-[26rem]" />
             <x-mary-select wire:model.live="filterType" :options="[
                 ['id' => '', 'name' => 'Semua Tipe'],
                 ['id' => 'ppn', 'name' => 'PPN'],
@@ -65,7 +72,8 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Aturan Pajak" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$taxRules" :sort-by="$sortBy" container-class="overflow-visible" class="w-full">
+        <x-mary-table :headers="$headers" :rows="$taxRules" :sort-by="$sortBy" container-class="overflow-visible"
+            class="w-full">
             @scope('cell_row_no', $rule)
                 <span class="text-sm text-gray-400">{{ $rule->row_no }}</span>
             @endscope
@@ -79,7 +87,9 @@
             @endscope
             @scope('cell_name', $rule)
                 <div class="font-semibold text-sm text-gray-800">{{ $rule->name }}</div>
-                <div class="text-xs text-gray-400 mt-0.5">v{{ $rule->version }} · {{ $rule->transaction_type ?? 'Semua tipe transaksi' }} · {{ $rule->funding_source ?? 'Semua sumber dana' }}</div>
+                <div class="text-xs text-gray-400 mt-0.5">v{{ $rule->version }} ·
+                    {{ $rule->transaction_type ?? 'Semua tipe transaksi' }} ·
+                    {{ $rule->funding_source ?? 'Semua sumber dana' }}</div>
             @endscope
             @scope('cell_entity', $rule)
                 @if ($rule->subsidiary_id === null)
@@ -105,22 +115,18 @@
             @endscope
             @scope('cell_actions', $rule)
                 <div class="flex items-center justify-end gap-1.5">
-                    <x-mary-button icon="o-pencil-square" title="Edit Aturan"
-                        wire:click="openModal({{ $rule->id }})"
+                    <x-mary-button icon="o-pencil-square" title="Edit Aturan" wire:click="openModal({{ $rule->id }})"
                         class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
                     @if ($rule->status === \App\Models\TaxRule::STATUS_ACTIVE)
-                        <x-mary-button title="Nonaktifkan" icon="o-x-circle"
-                            wire:click="deactivate({{ $rule->id }})"
+                        <x-mary-button title="Nonaktifkan" icon="o-x-circle" wire:click="deactivate({{ $rule->id }})"
                             wire:confirm="Nonaktifkan aturan pajak ini? Evaluasi transaksi tidak akan memakai aturan ini."
                             class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
                     @else
-                        <x-mary-button title="Aktifkan" icon="o-check-circle"
-                            wire:click="activate({{ $rule->id }})"
+                        <x-mary-button title="Aktifkan" icon="o-check-circle" wire:click="activate({{ $rule->id }})"
                             wire:confirm="Aktifkan aturan pajak ini?"
                             class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
                     @endif
-                    <x-mary-button title="Hapus" icon="o-trash"
-                        wire:click="delete({{ $rule->id }})"
+                    <x-mary-button title="Hapus" icon="o-trash" wire:click="delete({{ $rule->id }})"
                         wire:confirm="Yakin ingin menghapus aturan pajak ini?"
                         class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>
@@ -132,15 +138,16 @@
         @endif
     </x-mary-card>
 
-    <x-mary-modal wire:model="modal" :title="$taxRule?->exists ? 'Edit Aturan Pajak' : 'Tambah Aturan Pajak'"
-        class="backdrop-blur text-black" box-class="max-w-3xl" title-class="text-[#0046FF]">
+    <x-mary-modal wire:model="modal" :title="$taxRule?->exists ? 'Edit Aturan Pajak' : 'Tambah Aturan Pajak'" class="backdrop-blur text-black" box-class="max-w-3xl"
+        title-class="text-[#0046FF]">
         <x-mary-form wire:submit="save" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <x-mary-select label="Tipe Pajak" wire:model="tax_type" placeholder="Pilih tipe pajak" required :options="[
-                    ['id' => 'ppn', 'name' => 'PPN'],
-                    ['id' => 'pph22', 'name' => 'PPh 22'],
-                    ['id' => 'pph23', 'name' => 'PPh 23'],
-                ]" />
+                <x-mary-select label="Tipe Pajak" wire:model="tax_type" placeholder="Pilih tipe pajak" required
+                    :options="[
+                        ['id' => 'ppn', 'name' => 'PPN'],
+                        ['id' => 'pph22', 'name' => 'PPh 22'],
+                        ['id' => 'pph23', 'name' => 'PPh 23'],
+                    ]" />
                 <x-mary-input label="Nama Aturan" wire:model="name" maxlength="255" required
                     placeholder="Contoh: PPN jasa konsultasi 11%" />
             </div>
@@ -150,8 +157,8 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <x-mary-select label="Sumber Dana" wire:model="funding_source" :options="$fundingOptions" />
-                <x-mary-input type="number" label="Tarif (%)" wire:model="rate" step="0.01" min="0" max="100"
-                    required />
+                <x-mary-input type="number" label="Tarif (%)" wire:model="rate" step="0.01" min="0"
+                    max="100" required />
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <x-mary-input type="date" label="Berlaku Mulai" wire:model="effective_from" />

@@ -1,6 +1,5 @@
 <div>
-    <x-mary-header title="Manajemen Kategori Paket"
-        subtitle="Kelola kategori paket yang digunakan pada pengajuan pengadaan." />
+    <x-mary-header title="Kategori Paket" subtitle="Kelola kategori paket yang digunakan pada pengajuan pengadaan." />
 
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
@@ -55,7 +54,8 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Kategori Paket" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$categories" :sort-by="$sortBy" container-class="overflow-visible" class="w-full">
+        <x-mary-table :headers="$headers" :rows="$categories" :sort-by="$sortBy" container-class="overflow-visible"
+            class="w-full">
             @scope('cell_row_no', $category)
                 <span class="text-sm text-gray-400">{{ $category->row_no }}</span>
             @endscope
@@ -71,14 +71,10 @@
             @endscope
             @scope('cell_actions', $category)
                 <div class="flex items-center justify-end gap-1.5">
-                    <x-mary-button icon="o-pencil-square" title="Edit Kategori"
-                        wire:click="openModal({{ $category->id }})"
+                    <x-mary-button icon="o-pencil-square" title="Edit Kategori" wire:click="openModal({{ $category->id }})"
                         class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    <x-mary-button :title="$category->is_active ? 'Nonaktifkan' : 'Aktifkan'" :icon="$category->is_active ? 'o-eye-slash' : 'o-eye'"
-                        wire:click="toggleActive({{ $category->id }})"
-                        class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    <x-mary-button title="Hapus" icon="o-trash"
-                        wire:click="delete({{ $category->id }})" wire:confirm="Yakin ingin menghapus kategori ini?"
+                    <x-mary-button title="Hapus" icon="o-trash" wire:click="delete({{ $category->id }})"
+                        wire:confirm="Yakin ingin menghapus kategori ini?"
                         class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />
                 </div>
             @endscope

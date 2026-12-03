@@ -1,6 +1,6 @@
 <div class="space-y-6">
     {{-- Header Halaman --}}
-    <x-mary-header title="Notifikasi Saya" subtitle="Notifikasi terkait pengadaan sekolah Anda.">
+    <x-mary-header title="Notifikasi" subtitle="Notifikasi terkait pengadaan sekolah anda.">
         <x-slot:actions>
             @if ($unreadCount > 0)
                 <span

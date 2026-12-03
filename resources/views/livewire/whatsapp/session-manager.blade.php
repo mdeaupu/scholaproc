@@ -2,7 +2,7 @@
     {{-- Page Header --}}
     <div>
         <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-900">
-            Sesi WhatsApp
+            WhatsApp
         </h1>
         <p class="mt-1 text-sm text-slate-500">
             Hubungkan satu nomor WhatsApp resmi untuk mengirim notifikasi pengadaan otomatis.
@@ -247,56 +247,31 @@
                 </ul>
             </div>
 
-            {{-- Card 3: Uji Coba Kirim WhatsApp --}}
-            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
-                <div class="flex items-center gap-2.5 mb-1">
-                    <x-mary-icon name="o-paper-airplane" class="w-5 h-5 text-blue-900" />
-                    <h2 class="text-base font-bold text-slate-900">Uji Coba Kirim WhatsApp</h2>
-                </div>
-                <p class="text-xs text-slate-500 mb-4">
-                    Kirim pesan uji coba untuk memastikan notifikasi WhatsApp berjalan lancar.
-                </p>
 
-                <form wire:submit="testSend" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div class="sm:col-span-4">
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Nomor Tujuan</label>
-                        <input type="text" name="testPhone" wire:model="testPhone" placeholder="081234567890"
-                            class="input input-bordered input-sm w-full rounded-lg" />
-                    </div>
-
-                    <div class="sm:col-span-5">
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Pesan</label>
-                        <input type="text" name="testMessage" wire:model="testMessage"
-                            placeholder="Pesan uji coba..." class="input input-bordered input-sm w-full rounded-lg" />
-                    </div>
-
-                    <div class="sm:col-span-3">
-                        <button type="submit" wire:loading.attr="disabled" wire:target="testSend"
-                            class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer">
-                            <x-mary-icon name="o-paper-airplane" class="w-3.5 h-3.5" />
-                            <span wire:loading.remove wire:target="testSend">Kirim Uji Coba</span>
-                            <span wire:loading wire:target="testSend">Mengirim...</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
         </div>
     </div>
 
     {{-- Modal Konfirmasi Putuskan / Ganti Nomor --}}
-    <x-mary-modal wire:model="showChangeNumberModal" title="Putuskan Koneksi WhatsApp">
-        <div class="space-y-3 text-sm text-slate-600">
-            <p>Anda akan memutuskan koneksi dan logout dari nomor WhatsApp yang sedang aktif.</p>
-            <p>Setelah diputuskan, Anda dapat memindai QR Code baru untuk menghubungkan ulang atau mengganti nomor.</p>
-            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
-                <strong>Perhatian:</strong> Notifikasi otomatis tidak akan terkirim selama sesi WhatsApp dalam keadaan
-                terputus.
+    <x-mary-modal wire:model="showChangeNumberModal" title="Putuskan Koneksi WhatsApp" class="backdrop-blur"
+        title-class="text-[#FF8040]">
+        <div class="flex items-start gap-4">
+            <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
+                <x-mary-icon name="o-phone" class="w-7 h-7" />
+            </div>
+            <div>
+                <p class="font-semibold text-black">Putuskan koneksi WhatsApp?</p>
+                <p class="text-sm text-gray-500 mt-1 leading-relaxed">Anda akan memutuskan koneksi dan logout dari
+                    nomor WhatsApp yang sedang aktif. Setelah diputuskan, Anda dapat memindai QR Code baru untuk
+                    menghubungkan ulang atau mengganti nomor.</p>
+                <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 mt-2">
+                    <strong>Perhatian:</strong> Notifikasi otomatis tidak akan terkirim selama sesi WhatsApp dalam
+                    keadaan terputus.
+                </div>
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" @click="$wire.showChangeNumberModal = false" />
-            <x-mary-button label="Ya, Putuskan" class="btn-error text-white" wire:click="logoutSession"
-                spinner="logoutSession" />
+            <x-mary-button label="Ya, Putuskan" class="bg-[#FF8040] text-white border-none btn-error"
+                wire:click="logoutSession" spinner="logoutSession" />
         </x-slot:actions>
     </x-mary-modal>
 </div>

@@ -77,6 +77,23 @@ new class extends Component {
     <x-slot:actions>
         @php
             $user = auth()->user();
+            $identity = $user?->isSchool() && $user->school?->name ? $user->school->name : $user->name ?? '';
+            $initials = collect(explode(' ', trim($identity)))
+                ->filter()
+                ->take(2)
+                ->map(fn($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+                ->join('');
+            $roleLabel = match (true) {
+                $user?->isSuperAdmin() => 'Superadmin',
+                $user?->isAdmin() => 'Admin',
+                default => 'Sekolah',
+            };
+        @endphp
+        @php
+            $avatarUrl = $user?->avatar_path
+                ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->avatar_path)
+                : null;
+            $hasAvatar = $avatarUrl && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar_path);
         @endphp
 
         @if ($user?->isSchool())
@@ -120,6 +137,45 @@ new class extends Component {
                 </div>
             </x-mary-dropdown>
         @endif
+
+        <!-- User Profile Dropdown -->
+        <x-mary-dropdown right>
+            <x-slot:trigger>
+                <div
+                    class="bg-base-200 rounded-lg px-2 py-1 sm:px-3 sm:py-1.5 flex items-center gap-2 hover:bg-[#0046FF]/10 hover:text-[#0046FF] transition-colors cursor-pointer list-none">
+                    @if ($hasAvatar)
+                        <img src="{{ $avatarUrl }}" alt="{{ $identity }}"
+                            class="w-7 h-7 rounded-full object-cover shrink-0 sm:w-8 sm:h-8" />
+                    @else
+                        <div
+                            class="w-7 h-7 rounded-full bg-[#0046FF]/10 text-[#0046FF] font-semibold text-[10px] flex items-center justify-center shrink-0 sm:w-8 sm:h-8 sm:text-xs">
+                            {{ $initials ?: '?' }}
+                        </div>
+                    @endif
+                    <div class="min-w-0 flex flex-col">
+                        <p class=" p-0.5 font-semibold text-[10px] sm:text-xs text-gray-900 truncate leading-none">
+                            {{ $identity ?: 'Pengguna' }}</p>
+                        <p class="p-0.5 text-[9px] sm:text-[10px] text-gray-500 truncate sm:block hidden leading-none">
+                            {{ $roleLabel }}</p>
+                    </div>
+                    <x-mary-icon name="o-chevron-down" class="w-3 h-3 text-gray-500 shrink-0 ml-1 sm:ml-2" />
+                </div>
+            </x-slot:trigger>
+
+            <div class="w-48">
+                <a href="{{ route('profile') }}" wire:navigate
+                    class="flex items-center gap-2 px-3 py-2 text-sm text-gray-900 hover:bg-base-200! hover:text-[#0046FF] rounded-md transition-colors">
+                    <x-mary-icon name="o-user-circle" class="w-4 h-4" />
+                    <span>Profil</span>
+                </a>
+                <div class="border-t border-base-content/10 my-1"></div>
+                <button wire:click="logout"
+                    class="w-full flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors text-left">
+                    <x-mary-icon name="o-power" class="w-4 h-4" />
+                    <span>Logout</span>
+                </button>
+            </div>
+        </x-mary-dropdown>
     </x-slot:actions>
 
     <template x-teleport="body">

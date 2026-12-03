@@ -5,10 +5,9 @@
             <x-mary-icon name="o-arrow-left" class="w-4 h-4" />
             Kembali ke Daftar Sekolah
         </a>
-        <x-mary-header :title="$isEdit ? 'Edit Data Sekolah' : 'Tambah Sekolah'"
-            :subtitle="$isEdit
-                ? 'Perbarui informasi sekolah sesuai dengan data terbaru.'
-                : 'Daftarkan sekolah baru beserta konfigurasi kop surat dan akun admin.'">
+        <x-mary-header :title="$isEdit ? 'Edit Data Sekolah' : 'Tambah Sekolah'" :subtitle="$isEdit
+            ? 'Perbarui informasi sekolah sesuai dengan data terbaru.'
+            : 'Daftarkan sekolah baru beserta konfigurasi kop surat dan akun admin.'">
             <x-slot:actions>
                 <div class="flex items-center gap-2">
                     <x-mary-button label="{{ $isEdit ? 'Simpan Perubahan' : 'Daftarkan Sekolah' }}" type="submit"
@@ -29,17 +28,19 @@
                         <h3 class="font-bold text-[#0046FF]">Informasi Dasar Sekolah</h3>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <x-mary-input label="Nama Sekolah" wire:model.live.debounce.250ms="name" placeholder="Contoh: SMAN 1 Cianjur"
-                            :required="true" />
-                        <x-mary-input label="NPSN" wire:model="npsn" placeholder="Contoh: 10203040"
-                            :required="true" :disabled="$isEdit" hint="8 digit nomor pokok sekolah nasional" />
+                        <x-mary-input label="Nama Sekolah" wire:model.live.debounce.250ms="name"
+                            placeholder="Contoh: SMAN 1 Cianjur" :required="true" />
+                        <x-mary-input label="NPSN" wire:model="npsn" placeholder="Contoh: 10203040" :required="true"
+                            :disabled="$isEdit" hint="8 digit nomor pokok sekolah nasional" />
                     </div>
                     @unless ($isEdit)
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                            <x-mary-select label="Status Sekolah dan Akses Login" wire:model="status" :required="true" :options="[
-                                ['id' => 'active', 'name' => 'Aktif'],
-                                ['id' => 'suspended', 'name' => 'Nonaktif'],
-                            ]" hint="Nonaktif: sekolah tidak dapat mengajukan pengadaan dan akun admin sekolah tidak bisa login."
+                            <x-mary-select label="Status Sekolah dan Akses Login" wire:model="status" :required="true"
+                                :options="[
+                                    ['id' => 'active', 'name' => 'Aktif'],
+                                    ['id' => 'suspended', 'name' => 'Nonaktif'],
+                                ]"
+                                hint="Nonaktif: sekolah tidak dapat mengajukan pengadaan dan akun admin sekolah tidak bisa login."
                                 class="text-slate-900 [color-scheme:light] [&>option]:bg-white [&>option]:text-slate-900" />
                             <x-mary-input label="Email Sekolah" wire:model.live.debounce.250ms="email" type="email"
                                 placeholder="info@sekolah.sch.id" />
@@ -73,9 +74,8 @@
                         <x-mary-input label="Nama Kepala Sekolah" wire:model="principal_name"
                             placeholder="Contoh: Dr. Budi Santoso, M.Pd" icon="o-user"
                             hint="Untuk blok tanda tangan dokumen resmi" />
-                        <x-mary-input label="NIP" wire:model="principal_nip"
-                            placeholder="Contoh: 196807201998031002" icon="o-identification"
-                            hint="Kosongkan jika tidak ada" />
+                        <x-mary-input label="NIP" wire:model="principal_nip" placeholder="Contoh: 196807201998031002"
+                            icon="o-identification" hint="Kosongkan jika tidak ada" />
                     </div>
                 </x-mary-card>
 
@@ -88,7 +88,8 @@
                         <h3 class="font-bold text-[#0046FF]">Akun Admin Sekolah (Reset Password)</h3>
                     </div>
                     @if ($isEdit && $school?->account)
-                        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm mb-4 pb-4 border-b border-gray-100">
+                        <div
+                            class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm mb-4 pb-4 border-b border-gray-100">
                             <div class="flex items-center gap-2">
                                 <span class="text-gray-500">Username</span>
                                 <span class="font-mono font-bold text-gray-900">{{ $school->account->username }}</span>
@@ -96,8 +97,7 @@
                         </div>
                     @endif
                     <x-mary-input label="Password Admin" wire:model="password" type="password" icon="o-key"
-                        :required="!$isEdit"
-                        :hint="$isEdit
+                        :required="!$isEdit" :hint="$isEdit
                             ? 'Kosongkan jika tidak ingin mengubah/reset password akun admin sekolah. Username mengikuti NPSN.'
                             : 'Minimal 8 karakter. Username admin otomatis menggunakan NPSN.'" />
                 </x-mary-card>
@@ -111,30 +111,46 @@
                             </span>
                             <h3 class="font-bold text-[#0046FF]">Status Akun</h3>
                         </div>
-                        <div class="flex items-center gap-2 mb-4">
-                            <span class="text-sm text-gray-500">Status saat ini</span>
-                            @if ($status === 'active')
-                                <x-mary-badge value="Aktif"
-                                    class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
-                            @else
-                                <x-mary-badge value="Nonaktif"
-                                    class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
-                            @endif
+
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="flex items-center gap-3">
+                                <span class="text-sm font-semibold text-slate-800">Status Saat Ini</span>
+                                @if ($status === 'active')
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                                        Aktif
+                                    </span>
+                                @else
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-600">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                        Nonaktif
+                                    </span>
+                                @endif
+                            </div>
+
+                            <input type="checkbox" @checked($status === 'active')
+                                @change="$wire.set('status', $event.target.checked ? 'active' : 'suspended')"
+                                class="toggle toggle-success toggle-lg focus-visible:ring-2 focus-visible:ring-[#0046FF] focus-visible:ring-offset-2"
+                                role="switch" aria-checked="{{ $status === 'active' ? 'true' : 'false' }}"
+                                aria-label="Aktifkan atau nonaktifkan akun sekolah">
                         </div>
-                        <div class="p-3 bg-[#FF8040]/10 border border-[#FF8040]/30 rounded-lg text-xs text-gray-700 flex gap-2 mb-4">
-                            <x-mary-icon name="o-exclamation-triangle" class="w-4 h-4 text-[#FF8040] shrink-0 mt-0.5" />
-                            <span><strong>Dampak penonaktifan:</strong> sekolah tidak dapat mengajukan pengadaan dan
-                                akun admin sekolah tidak dapat digunakan untuk login sampai status diaktifkan
-                                kembali.</span>
-                        </div>
-                        @if ($status === 'active')
-                            <x-mary-button label="Nonaktifkan" type="button" icon="o-no-symbol"
-                                wire:click="confirmSuspend"
-                                class="bg-[#FF8040] hover:bg-[#FF8040]/90 text-white border-none" />
-                        @else
-                            <x-mary-button label="Aktifkan" type="button" icon="o-check-badge"
-                                wire:click="activate"
-                                class="bg-green-600 hover:bg-green-700 text-white border-none" />
+
+                        <p class="mt-3 text-xs text-slate-500">
+                            Jika dinonaktifkan, sekolah tidak dapat mengajukan pengadaan dan akun admin tidak dapat
+                            digunakan.
+                        </p>
+
+                        @if ($status !== 'active')
+                            <div
+                                class="mt-3 p-3 bg-[#FF8040]/10 border border-[#FF8040]/30 rounded-lg text-xs text-gray-700 flex gap-2">
+                                <x-mary-icon name="o-exclamation-triangle"
+                                    class="w-4 h-4 text-[#FF8040] shrink-0 mt-0.5" />
+                                <span><strong>Nonaktif:</strong> sekolah tidak dapat mengajukan pengadaan dan
+                                    akun admin sekolah tidak dapat digunakan untuk login sampai status diaktifkan
+                                    kembali.</span>
+                            </div>
                         @endif
                     </x-mary-card>
                 @endif
@@ -184,15 +200,72 @@
                     </div>
                     <p class="text-xs text-gray-500 mb-4">Batasi sumber dana yang dapat dipakai sekolah saat mengajukan
                         pengadaan.</p>
-                    <x-mary-select wire:model="funding_source_ids" :options="$fundingSources->toArray()"
-                        option-value="id" option-label="name" placeholder="Pilih sumber dana..." multiple
-                        label="Sumber Dana Boleh" icon="o-banknotes"
-                        class="text-slate-900 [color-scheme:light] [&>option]:bg-white [&>option]:text-slate-900" />
-                    <div class="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-600 flex gap-2">
-                        <x-mary-icon name="o-information-circle" class="w-4 h-4 text-[#0046FF] shrink-0 mt-0.5" />
-                        <span>Kosongkan semua pilihan jika sekolah boleh memakai <strong>semua</strong> sumber dana
-                            aktif.</span>
+
+                    <p class="text-sm font-semibold text-slate-800 mb-2">
+                        Sumber Dana Pengadaan <span class="text-red-500">*</span>
+                    </p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        @foreach ($fundingSources as $fs)
+                            @php
+                                $upper = strtoupper($fs->name);
+                                $icon = 'o-banknotes';
+                                $desc = $fs->description ?? null;
+                                if (str_contains($upper, 'BOS')) {
+                                    $icon = 'o-building-library';
+                                    $desc = $desc ?: 'Bantuan Operasional Sekolah';
+                                } elseif (str_contains($upper, 'MBG')) {
+                                    $icon = 'o-cake';
+                                    $desc = $desc ?: 'Makan Bergizi Gratis';
+                                }
+                            @endphp
+                            <label for="fs-{{ $fs->id }}" class="relative block cursor-pointer">
+                                <input type="checkbox" id="fs-{{ $fs->id }}"
+                                    wire:model.live="funding_source_ids" value="{{ $fs->id }}"
+                                    class="peer sr-only">
+
+                                <div
+                                    class="flex h-full items-center gap-3 rounded-xl border-2 border-slate-200 bg-white p-3 pr-9 transition
+                                            hover:border-[#0046FF]/50
+                                            peer-checked:border-[#0046FF] peer-checked:bg-[#EEF3FF]
+                                            peer-focus-visible:ring-2 peer-focus-visible:ring-[#0046FF] peer-focus-visible:ring-offset-2">
+                                    <span
+                                        class="w-10 h-10 shrink-0 rounded-xl bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+                                        <x-mary-icon :name="$icon" class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-bold text-[#0B1F6B]">{{ $fs->name }}</div>
+                                        @if ($desc)
+                                            <div class="text-xs leading-snug text-slate-500">{{ $desc }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                {{-- indikator centang: dua sibling agar bisa dikontrol lewat peer-checked --}}
+                                <span
+                                    class="pointer-events-none absolute right-2 top-2 h-5 w-5 rounded border-2 border-slate-300 bg-white peer-checked:hidden"></span>
+                                <span
+                                    class="pointer-events-none absolute right-2 top-2 hidden h-5 w-5 items-center justify-center rounded bg-[#0046FF] text-white peer-checked:flex">
+                                    <x-mary-icon name="s-check" class="w-3.5 h-3.5" />
+                                </span>
+                            </label>
+                        @endforeach
                     </div>
+
+                    <div
+                        class="mt-4 flex items-center justify-between gap-2 rounded-lg bg-[#EEF3FF] px-3 py-2 text-xs text-slate-600">
+                        <span class="flex items-center gap-2">
+                            <x-mary-icon name="o-information-circle" class="w-4 h-4 text-[#0046FF] shrink-0" />
+                            Sekolah dapat memilih satu atau lebih sumber dana.
+                        </span>
+                        <span class="font-semibold text-[#0046FF] whitespace-nowrap">
+                            Terpilih: {{ count($funding_source_ids ?? []) }}
+                        </span>
+                    </div>
+
+                    @error('funding_source_ids')
+                        <p class="mt-2 text-xs text-error">{{ $message }}</p>
+                    @enderror
                 </x-mary-card>
             </div>
         </div>
@@ -205,7 +278,8 @@
                 <x-mary-icon name="o-lock-closed" class="w-7 h-7" />
             </div>
             <div>
-                <p class="font-semibold text-black">Nonaktifkan <span class="text-[#FF8040]">"{{ $name }}"</span>?</p>
+                <p class="font-semibold text-black">Nonaktifkan <span
+                        class="text-[#FF8040]">"{{ $name }}"</span>?</p>
                 <p class="text-sm text-gray-500 mt-1 leading-relaxed">
                     Sekolah berstatus nonaktif tidak dapat mengajukan pengadaan, dan akun admin sekolah
                     ini tidak dapat digunakan untuk login sampai status diaktifkan kembali.

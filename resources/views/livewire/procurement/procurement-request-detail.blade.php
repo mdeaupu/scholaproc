@@ -1019,8 +1019,6 @@
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('confirmingDeleteDraft', false)"
-                class="btn-ghost text-black" />
             <x-mary-button label="Ya, Hapus" wire:click="deleteDraft" wire:loading.attr="disabled"
                 spinner="deleteDraft" class="border-none bg-[#FF8040] text-white" />
         </x-slot:actions>

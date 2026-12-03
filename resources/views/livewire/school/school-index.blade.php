@@ -1,10 +1,10 @@
 <div>
-    <x-mary-header title="Manajemen Sekolah"
-        subtitle="Kelola data sekolah, status keaktifan, dan konfigurasi sekolah." />
+    <x-mary-header title="Sekolah" subtitle="Kelola data sekolah, status keaktifan, dan konfigurasi sekolah." />
 
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
-            <span class="shrink-0 w-12 h-12 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+            <span
+                class="shrink-0 w-12 h-12 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
                 <x-mary-icon name="o-building-library" class="w-6 h-6" />
             </span>
             <div class="min-w-0">
@@ -21,7 +21,8 @@
             </span>
             <div class="min-w-0">
                 <p class="text-sm text-gray-500">Sekolah Aktif</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">{{ $activeSchools }}</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">{{ $activeSchools }}
+                </p>
                 <p class="text-xs text-gray-400 mt-1">{{ number_format($percentActive, 1, ',', '.') }}% dari total</p>
             </div>
         </div>
@@ -32,8 +33,10 @@
             </span>
             <div class="min-w-0">
                 <p class="text-sm text-gray-500">Sekolah Nonaktif</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">{{ $suspendedSchools }}</p>
-                <p class="text-xs text-gray-400 mt-1">{{ number_format($percentSuspended, 1, ',', '.') }}% dari total</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ $suspendedSchools }}</p>
+                <p class="text-xs text-gray-400 mt-1">{{ number_format($percentSuspended, 1, ',', '.') }}% dari total
+                </p>
             </div>
         </div>
     </div>
@@ -42,68 +45,73 @@
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari nama, NPSN, atau alamat..." wire:model.live.debounce.300ms="search"
                 icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-80" />
-            <x-mary-select wire:model.live="filterStatus" :options="[['id' => '', 'name' => 'Semua'], ['id' => 'active', 'name' => 'Aktif'], ['id' => 'suspended', 'name' => 'Nonaktif']]" class="w-40" />
+            <x-mary-select wire:model.live="filterStatus" :options="[
+                ['id' => '', 'name' => 'Semua'],
+                ['id' => 'active', 'name' => 'Aktif'],
+                ['id' => 'suspended', 'name' => 'Nonaktif'],
+            ]" class="w-40" />
             <x-mary-button label="Tambah Sekolah" link="{{ route('schools.create') }}" icon="o-plus"
                 class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto" wire:navigate />
         </div>
     </x-mary-card>
-        <x-mary-card title="Daftar Sekolah" separator shadow>
-            <x-mary-table :headers="$headers" :rows="$schools" :sort-by="$sortBy" container-class="overflow-visible"
-                class="table-fixed w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
-                @scope('cell_no', $school)
-                    <span class="text-sm text-gray-400">{{ $school->row_no }}</span>
-                @endscope
-                @scope('cell_name', $school)
-                    <button type="button" title="Lihat Detail"
-                        class="flex items-center gap-2.5 min-w-0 text-left hover:text-[#0046FF] transition-colors">
-                        <span
-                            class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
-                            <x-mary-icon name="o-building-library" class="w-4 h-4" />
-                        </span>
-                        <span class="font-semibold text-gray-900 truncate" title="{{ $school->name }}">{{ $school->name }}</span>
-                    </button>
-                @endscope
-                @scope('cell_npsn', $school)
-                    <span class="font-mono text-sm font-semibold text-gray-700">{{ $school->npsn }}</span>
-                @endscope
-                @scope('cell_address', $school)
-                    <span class="block truncate text-sm text-gray-600"
-                        title="{{ $school->address }}">{{ $school->address }}</span>
-                @endscope
-                @scope('cell_status', $school)
-                    <span>
-                        @if ($school->isActive())
-                            <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
-                        @else
-                            <x-mary-badge value="Nonaktif" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
-                        @endif
+    <x-mary-card title="Daftar Sekolah" separator shadow>
+        <x-mary-table :headers="$headers" :rows="$schools" :sort-by="$sortBy" container-class="overflow-visible"
+            class="table-fixed w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+            @scope('cell_no', $school)
+                <span class="text-sm text-gray-400">{{ $school->row_no }}</span>
+            @endscope
+            @scope('cell_name', $school)
+                <button type="button" title="Lihat Detail"
+                    class="flex items-center gap-2.5 min-w-0 text-left hover:text-[#0046FF] transition-colors">
+                    <span
+                        class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+                        <x-mary-icon name="o-building-library" class="w-4 h-4" />
                     </span>
-                @endscope
-                @scope('cell_created_at', $school)
-                    <span class="text-sm text-gray-600">
-                        {{ optional($school->created_at)->format('d M Y') }}
-                    </span>
-                @endscope
-                @scope('cell_actions', $school)
-                    <div class="flex items-center justify-end gap-1.5">
-                        <x-mary-button icon="o-pencil-square" title="Edit Data"
-                            link="{{ route('schools.edit', $school->id) }}" wire:navigate
-                            class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" @click.stop />
-                        <x-mary-button icon="o-trash" title="Hapus (Soft Delete)"
-                            wire:click="confirmDestroy({{ $school->id }}, '{{ addslashes($school->name) }}')"
-                            class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" @click.stop />
-                    </div>
-                @endscope
-            </x-mary-table>
+                    <span class="font-semibold text-gray-900 truncate"
+                        title="{{ $school->name }}">{{ $school->name }}</span>
+                </button>
+            @endscope
+            @scope('cell_npsn', $school)
+                <span class="font-mono text-sm font-semibold text-gray-700">{{ $school->npsn }}</span>
+            @endscope
+            @scope('cell_address', $school)
+                <span class="block truncate text-sm text-gray-600"
+                    title="{{ $school->address }}">{{ $school->address }}</span>
+            @endscope
+            @scope('cell_status', $school)
+                <span>
+                    @if ($school->isActive())
+                        <x-mary-badge value="Aktif"
+                            class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                    @else
+                        <x-mary-badge value="Nonaktif" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
+                    @endif
+                </span>
+            @endscope
+            @scope('cell_created_at', $school)
+                <span class="text-sm text-gray-600">
+                    {{ optional($school->created_at)->format('d M Y') }}
+                </span>
+            @endscope
+            @scope('cell_actions', $school)
+                <div class="flex items-center justify-end gap-1.5">
+                    <x-mary-button icon="o-pencil-square" title="Edit Data" link="{{ route('schools.edit', $school->id) }}"
+                        wire:navigate class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" @click.stop />
+                    <x-mary-button icon="o-trash" title="Hapus (Soft Delete)"
+                        wire:click="confirmDestroy({{ $school->id }}, '{{ addslashes($school->name) }}')"
+                        class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" @click.stop />
+                </div>
+            @endscope
+        </x-mary-table>
 
-            <script>
-                document.addEventListener('row-click', function (event) {
-                    var row = event.detail;
-                    if (row && row.id) {
-                        @this.call('show', row.id);
-                    }
-                });
-            </script>
+        <script>
+            document.addEventListener('row-click', function(event) {
+                var row = event.detail;
+                if (row && row.id) {
+                    @this.call('show', row.id);
+                }
+            });
+        </script>
 
         @if ($schools->total() > 0)
             <div>{{ $schools->links('pagination.table') }}</div>
@@ -126,7 +134,8 @@
                                 <x-mary-icon name="o-building-library" class="w-7 h-7" />
                             </span>
                             <div class="min-w-0">
-                                <p class="font-bold text-base text-gray-900 leading-snug">{{ $selectedSchool->name }}</p>
+                                <p class="font-bold text-base text-gray-900 leading-snug">{{ $selectedSchool->name }}
+                                </p>
                                 @if ($selectedSchool->isActive())
                                     <x-mary-badge value="Aktif"
                                         class="bg-green-100 text-green-700 border-none badge-sm font-semibold mt-1" />
@@ -140,7 +149,8 @@
                             <div class="flex items-start gap-2">
                                 <span class="text-gray-500 shrink-0 w-28">NPSN</span>
                                 <span class="text-gray-400">:</span>
-                                <span class="font-mono font-semibold text-gray-800 break-words">{{ $selectedSchool->npsn }}</span>
+                                <span
+                                    class="font-mono font-semibold text-gray-800 break-words">{{ $selectedSchool->npsn }}</span>
                             </div>
                             <div class="flex items-start gap-2">
                                 <span class="text-gray-500 shrink-0 w-28">Alamat</span>
@@ -155,7 +165,8 @@
                             <div class="flex items-start gap-2">
                                 <span class="text-gray-500 shrink-0 w-28">Telepon</span>
                                 <span class="text-gray-400">:</span>
-                                <span class="text-gray-800 break-words">{{ $selectedSchool->phone_number ?: '-' }}</span>
+                                <span
+                                    class="text-gray-800 break-words">{{ $selectedSchool->phone_number ?: '-' }}</span>
                             </div>
                         </div>
                     </div>
@@ -170,12 +181,14 @@
                                 <div class="flex items-start gap-2">
                                     <span class="text-gray-500 shrink-0 w-28">Nama</span>
                                     <span class="text-gray-400">:</span>
-                                    <span class="text-gray-800 break-words">{{ $selectedSchool->principal_name ?? '-' }}</span>
+                                    <span
+                                        class="text-gray-800 break-words">{{ $selectedSchool->principal_name ?? '-' }}</span>
                                 </div>
                                 <div class="flex items-start gap-2">
                                     <span class="text-gray-500 shrink-0 w-28">NIP</span>
                                     <span class="text-gray-400">:</span>
-                                    <span class="font-mono text-gray-800 break-words">{{ $selectedSchool->principal_nip ?? '-' }}</span>
+                                    <span
+                                        class="font-mono text-gray-800 break-words">{{ $selectedSchool->principal_nip ?? '-' }}</span>
                                 </div>
                             </div>
                         </div>
@@ -188,17 +201,20 @@
                                 <div class="flex items-start gap-2">
                                     <span class="text-gray-500 shrink-0 w-28">Terdaftar</span>
                                     <span class="text-gray-400">:</span>
-                                    <span class="text-gray-800">{{ optional($selectedSchool->created_at)->format('d M Y') }}</span>
+                                    <span
+                                        class="text-gray-800">{{ optional($selectedSchool->created_at)->format('d M Y') }}</span>
                                 </div>
                                 <div class="flex items-start gap-2">
                                     <span class="text-gray-500 shrink-0 w-28">Total Pengajuan</span>
                                     <span class="text-gray-400">:</span>
-                                    <span class="text-gray-800 font-semibold">{{ $selectedSchool->totalRequests() }} kali</span>
+                                    <span class="text-gray-800 font-semibold">{{ $selectedSchool->totalRequests() }}
+                                        kali</span>
                                 </div>
                                 <div class="flex items-start gap-2">
                                     <span class="text-gray-500 shrink-0 w-28">Nilai Pengadaan</span>
                                     <span class="text-gray-400">:</span>
-                                    <span class="font-mono text-gray-800 break-words">Rp {{ number_format($selectedSchool->totalProcurementValue(), 2, ',', '.') }}</span>
+                                    <span class="font-mono text-gray-800 break-words">Rp
+                                        {{ number_format($selectedSchool->totalProcurementValue(), 2, ',', '.') }}</span>
                                 </div>
                             </div>
                         </div>
@@ -214,22 +230,27 @@
                         <div class="space-y-2.5 text-sm">
                             <div class="flex items-start justify-between gap-4">
                                 <span class="text-gray-500 font-medium shrink-0">Username</span>
-                                <span class="font-mono font-bold text-right break-words">{{ $selectedSchool->account->username }}</span>
+                                <span
+                                    class="font-mono font-bold text-right break-words">{{ $selectedSchool->account->username }}</span>
                             </div>
                             <div class="flex items-start justify-between gap-4">
                                 <span class="text-gray-500 font-medium shrink-0">Email</span>
-                                <span class="text-right break-words">{{ $selectedSchool->account->email ?? '-' }}</span>
+                                <span
+                                    class="text-right break-words">{{ $selectedSchool->account->email ?? '-' }}</span>
                             </div>
                             <div class="flex items-start justify-between gap-4">
                                 <span class="text-gray-500 font-medium shrink-0">Role</span>
-                                <x-mary-badge value="School" class="bg-blue-100 text-blue-700 border-none badge-sm font-semibold" />
+                                <x-mary-badge value="School"
+                                    class="bg-blue-100 text-blue-700 border-none badge-sm font-semibold" />
                             </div>
                             <div class="flex items-start justify-between gap-4">
                                 <span class="text-gray-500 font-medium shrink-0">Status Akun</span>
                                 @if ($selectedSchool->account->status === 'active')
-                                    <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                                    <x-mary-badge value="Aktif"
+                                        class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
                                 @else
-                                    <x-mary-badge value="Nonaktif" class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
+                                    <x-mary-badge value="Nonaktif"
+                                        class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
                                 @endif
                             </div>
                         </div>
@@ -307,8 +328,6 @@
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('confirmingDestroy', false)"
-                class="btn-ghost text-black" />
             <x-mary-button label="Ya, Hapus" wire:click="destroy" class="bg-[#FF8040] text-white border-none" />
         </x-slot:actions>
     </x-mary-modal>

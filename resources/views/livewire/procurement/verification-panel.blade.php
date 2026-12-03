@@ -412,9 +412,16 @@
 
     <x-mary-modal wire:model="showDeleteModal" title="Hapus File" class="backdrop-blur"
         title-class="text-[#FF8040]">
-        <p class="text-sm text-gray-600">Apakah Anda yakin ingin menghapus file ini?</p>
+        <div class="flex items-start gap-4">
+            <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
+                <x-mary-icon name="o-trash" class="w-7 h-7" />
+            </div>
+            <div>
+                <p class="font-semibold text-black">Hapus file ini?</p>
+                <p class="text-sm text-gray-500 mt-1 leading-relaxed">Apakah Anda yakin ingin menghapus file ini?</p>
+            </div>
+        </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" @click="$wire.showDeleteModal=false" class="btn-ghost text-black" />
             <x-mary-button label="Hapus" wire:click="confirmDelete" spinner="confirmDelete"
                 class="border-none bg-[#FF8040] text-white" />
         </x-slot:actions>
@@ -422,10 +429,16 @@
 
     <x-mary-modal wire:model="showConfirmModal" title="Konfirmasi Penerimaan" class="backdrop-blur"
         title-class="text-emerald-600">
-        <p class="text-sm text-gray-600">Anda akan mengonfirmasi bahwa barang pengadaan telah diterima oleh sekolah.
-        </p>
+        <div class="flex items-start gap-4">
+            <div class="p-3 bg-emerald-100 text-emerald-600 rounded-full shrink-0">
+                <x-mary-icon name="o-check-circle" class="w-7 h-7" />
+            </div>
+            <div>
+                <p class="font-semibold text-black">Konfirmasi Penerimaan?</p>
+                <p class="text-sm text-gray-500 mt-1 leading-relaxed">Anda akan mengonfirmasi bahwa barang pengadaan telah diterima oleh sekolah.</p>
+            </div>
+        </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" @click="$wire.showConfirmModal=false" class="btn-ghost text-black" />
             <x-mary-button label="Ya, Konfirmasi" wire:click="confirmMarkVerified" spinner="confirmMarkVerified"
                 class="border-none bg-emerald-500 text-white hover:bg-emerald-600" />
         </x-slot:actions>

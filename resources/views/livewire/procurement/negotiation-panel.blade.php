@@ -397,11 +397,19 @@
     @if ($canDecide)
         <x-mary-modal wire:model="showRejectModal" title="Tolak Tawaran Harga" class="backdrop-blur"
             title-class="text-red-600">
+            <div class="flex items-start gap-4 mb-4">
+                <div class="p-3 bg-red-100 text-red-600 rounded-full shrink-0">
+                    <x-mary-icon name="o-x-circle" class="w-7 h-7" />
+                </div>
+                <div>
+                    <p class="font-semibold text-black">Tolak tawaran harga ini?</p>
+                    <p class="text-sm text-gray-500 mt-1 leading-relaxed">Masukkan alasan penolakan di bawah ini.</p>
+                </div>
+            </div>
             <x-mary-form wire:submit="confirmReject">
                 <x-mary-textarea label="Alasan Penolakan" wire:model="rejectReason"
                     placeholder="Masukkan alasan penolakan tawaran harga..." required />
                 <x-slot:actions>
-                    <x-mary-button label="Batal" @click="$wire.showRejectModal=false" class="btn-ghost text-black" />
                     <x-mary-button label="Tolak Tawaran" type="submit" spinner="confirmReject"
                         class="border-none bg-red-500 text-white" />
                 </x-slot:actions>

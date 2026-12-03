@@ -114,8 +114,6 @@
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                     <x-slot:actions>
-                        <x-mary-button label="Batal" @click="$wire.revisionModal = false"
-                            class="btn-ghost text-black" />
                         <x-mary-button label="Kirim Catatan Revisi" type="submit" icon="o-arrow-uturn-left"
                             spinner="requestRevision" class="bg-amber-500 text-white hover:bg-amber-600" />
                     </x-slot:actions>
@@ -141,8 +139,6 @@
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                     <x-slot:actions>
-                        <x-mary-button label="Batal" @click="$wire.rejectModal = false"
-                            class="btn-ghost text-black" />
                         <x-mary-button label="Tolak Pengajuan" type="submit" icon="o-x-circle" spinner="reject"
                             class="bg-red-600 text-white hover:bg-red-700" />
                     </x-slot:actions>
@@ -165,7 +161,6 @@
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('verifyModal', false)" class="btn-ghost text-black" />
             <x-mary-button label="Ya, Verifikasi" wire:click="verify" wire:loading.attr="disabled" spinner="verify"
                 class="bg-[#0046FF] text-white hover:bg-[#0046FF]/90" />
         </x-slot:actions>
@@ -185,8 +180,6 @@
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('negotiationModal', false)"
-                class="btn-ghost text-black" />
             <x-mary-button label="Ya, Teruskan" wire:click="startNegotiation" wire:loading.attr="disabled"
                 spinner="startNegotiation" class="bg-[#0046FF] text-white hover:bg-[#0046FF]/90" />
         </x-slot:actions>

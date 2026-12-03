@@ -222,11 +222,19 @@
     </x-mary-card>
 
     {{-- Modal Konfirmasi Hapus --}}
-    <x-mary-modal wire:model="showDeleteModal" title="Hapus Notifikasi">
-        <p>Apakah Anda yakin ingin menghapus notifikasi ini?</p>
+    <x-mary-modal wire:model="showDeleteModal" title="Hapus Notifikasi" class="backdrop-blur"
+        title-class="text-[#FF8040]">
+        <div class="flex items-start gap-4">
+            <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
+                <x-mary-icon name="o-trash" class="w-7 h-7" />
+            </div>
+            <div>
+                <p class="font-semibold text-black">Hapus notifikasi ini?</p>
+                <p class="text-sm text-gray-500 mt-1 leading-relaxed">Apakah Anda yakin ingin menghapus notifikasi ini?</p>
+            </div>
+        </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" @click="$wire.showDeleteModal = false" />
-            <x-mary-button label="Hapus" class="bg-error text-white" wire:click="confirmDelete"
+            <x-mary-button label="Hapus" class="bg-[#FF8040] text-white border-none" wire:click="confirmDelete"
                 spinner="confirmDelete" />
         </x-slot:actions>
     </x-mary-modal>

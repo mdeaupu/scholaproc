@@ -58,13 +58,11 @@ new class extends Component {
                 <x-mary-input wire:model="password" type="password" icon="o-lock-closed" placeholder="••••••••" required
                     class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#FF8040] focus:ring-[#FF8040] rounded-xl" />
             </div>
-            <div class="flex justify-end gap-2 pt-2">
-                <x-mary-button label="Batal" wire:click="$set('confirmingUserDeletion', false)"
-                    class="btn-ghost rounded-xl text-black" />
+            <x-slot:actions>
                 <x-mary-button label="Ya, Hapus Akun" type="submit" icon="o-trash"
                     class="bg-[#FF8040] hover:bg-[#e67339] border-none text-white shadow-sm rounded-xl font-bold"
                     spinner="deleteUser" />
-            </div>
+            </x-slot:actions>
         </form>
     </x-mary-modal>
 </section>

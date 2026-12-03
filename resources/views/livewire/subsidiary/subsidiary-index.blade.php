@@ -1,16 +1,19 @@
 <div>
-    <x-mary-header title="Manajemen Anak Perusahaan"
-        subtitle="Kelola identitas hukum, legalitas, status, dan riwayat transaksi Anak Perusahaan." />
+    <x-mary-header title="Anak Perusahaan"
+        subtitle="Kelola identitas hukum, legalitas, status, dan riwayat transaksi anak perusahaan." />
 
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
-            <span class="shrink-0 w-12 h-12 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
+            <span
+                class="shrink-0 w-12 h-12 rounded-full bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
                 <x-mary-icon name="o-building-office-2" class="w-6 h-6" />
             </span>
             <div class="min-w-0">
-            <p class="text-sm text-gray-500">Total Anak Perusahaan</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">{{ $totalSubsidiaries }}</p>
-                <p class="text-xs text-gray-400 mt-1">Aktif: {{ $activeSubsidiaries }} | Nonaktif: {{ $inactiveSubsidiaries }}</p>
+                <p class="text-sm text-gray-500">Total Anak Perusahaan</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ $totalSubsidiaries }}</p>
+                <p class="text-xs text-gray-400 mt-1">Aktif: {{ $activeSubsidiaries }} | Nonaktif:
+                    {{ $inactiveSubsidiaries }}</p>
             </div>
         </div>
 
@@ -20,7 +23,8 @@
             </span>
             <div class="min-w-0">
                 <p class="text-sm text-gray-500">Anak Perusahaan Aktif</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">{{ $activeSubsidiaries }}</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ $activeSubsidiaries }}</p>
                 <p class="text-xs text-gray-400 mt-1">Tersedia untuk transaksi baru</p>
             </div>
         </div>
@@ -31,7 +35,8 @@
             </span>
             <div class="min-w-0">
                 <p class="text-sm text-gray-500">Anak Perusahaan Nonaktif</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">{{ $inactiveSubsidiaries }}</p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
+                    {{ $inactiveSubsidiaries }}</p>
                 <p class="text-xs text-gray-400 mt-1">Tidak tersedia untuk transaksi baru</p>
             </div>
         </div>
@@ -46,15 +51,15 @@
                 ['id' => 'active', 'name' => 'Aktif'],
                 ['id' => 'inactive', 'name' => 'Nonaktif'],
             ]" class="w-44" />
-            <x-mary-button label="Tambah Anak Perusahaan" link="{{ route('superadmin.subsidiaries.create') }}" icon="o-plus"
-                class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto"
+            <x-mary-button label="Tambah Anak Perusahaan" link="{{ route('superadmin.subsidiaries.create') }}"
+                icon="o-plus" class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto"
                 wire:navigate />
         </div>
     </x-mary-card>
 
     <x-mary-card title="Daftar Anak Perusahaan" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$subsidiaries" :sort-by="$sortBy" container-class="overflow-visible" class="table-fixed w-full"
-            :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+        <x-mary-table :headers="$headers" :rows="$subsidiaries" :sort-by="$sortBy" container-class="overflow-visible"
+            class="table-fixed w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_no', $subsidiary)
                 <span class="text-sm text-gray-400">{{ $subsidiary->row_no }}</span>
             @endscope
@@ -65,7 +70,8 @@
                         class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
                         <x-mary-icon name="o-building-library" class="w-4 h-4" />
                     </span>
-                    <span class="font-semibold text-gray-900 truncate" title="{{ $subsidiary->name }}">{{ $subsidiary->name }}</span>
+                    <span class="font-semibold text-gray-900 truncate"
+                        title="{{ $subsidiary->name }}">{{ $subsidiary->name }}</span>
                 </button>
             @endscope
             @scope('cell_npwp', $subsidiary)
@@ -77,9 +83,11 @@
             @scope('cell_status', $subsidiary)
                 <span>
                     @if ($subsidiary->isActive())
-                        <x-mary-badge value="Aktif" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                        <x-mary-badge value="Aktif"
+                            class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
                     @else
-                        <x-mary-badge value="Nonaktif" class="bg-gray-100 text-gray-600 border-none badge-sm font-semibold" />
+                        <x-mary-badge value="Nonaktif"
+                            class="bg-gray-100 text-gray-600 border-none badge-sm font-semibold" />
                     @endif
                 </span>
             @endscope
@@ -88,15 +96,14 @@
                     <x-mary-button icon="o-pencil-square" title="Edit data"
                         link="{{ route('superadmin.subsidiaries.edit', $subsidiary->id) }}" wire:navigate
                         class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" @click.stop />
-                    <x-mary-button icon="o-trash" title="Hapus"
-                        wire:click="confirmDestroy({{ $subsidiary->id }})"
+                    <x-mary-button icon="o-trash" title="Hapus" wire:click="confirmDestroy({{ $subsidiary->id }})"
                         class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" @click.stop />
                 </div>
             @endscope
         </x-mary-table>
 
         <script>
-            document.addEventListener('row-click', function (event) {
+            document.addEventListener('row-click', function(event) {
                 var row = event.detail;
                 if (row && row.id) {
                     @this.call('show', row.id);
@@ -193,8 +200,6 @@
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('confirmingDestroy', false)"
-                class="btn-ghost text-black" />
             <x-mary-button label="Ya, Hapus" wire:click="destroy" class="bg-[#FF8040] text-white border-none" />
         </x-slot:actions>
     </x-mary-modal>

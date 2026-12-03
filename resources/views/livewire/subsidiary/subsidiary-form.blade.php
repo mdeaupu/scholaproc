@@ -198,8 +198,6 @@
             Anak Perusahaan ini tidak dapat dipilih pada transaksi baru. Transaksi dan dokumen historis tetap tersimpan.
         </p>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('confirmingStatusDeactivation', false)"
-                class="btn-ghost text-black" />
             <x-mary-button label="Ya, Nonaktifkan" wire:click="deactivate"
                 class="bg-[#FF8040] text-white border-none" />
         </x-slot:actions>

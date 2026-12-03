@@ -187,7 +187,6 @@
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('confirmingSuspend', false)" class="btn-ghost text-black" />
             <x-mary-button label="Ya, Nonaktifkan" wire:click="suspend"
                 class="bg-[#FF8040] text-white border-none" />
         </x-slot:actions>

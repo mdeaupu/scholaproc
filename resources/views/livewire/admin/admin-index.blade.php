@@ -1,6 +1,6 @@
 <div>
-    <x-mary-header title="Manajemen Admin"
-        subtitle="Kelola data admin CV yang memiliki akses ke sistem. Anda dapat menambah, mengubah, menonaktifkan, dan mengatur akses admin." />
+    <x-mary-header title="Admin"
+        subtitle="Kelola data admin yang memiliki akses ke sistem. Anda dapat menambah, mengubah, menonaktifkan, dan mengatur akses admin." />
 
     @if (session()->has('message'))
         <div
@@ -79,8 +79,8 @@
     @endphp
 
     <x-mary-card title="Daftar Admin" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$admins" :sort-by="$sortBy" container-class="overflow-visible" class="w-full"
-            :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+        <x-mary-table :headers="$headers" :rows="$admins" :sort-by="$sortBy" container-class="overflow-visible"
+            class="w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_row_no', $admin)
                 <span class="text-sm text-gray-400">{{ $admin->row_no }}</span>
             @endscope
@@ -355,8 +355,6 @@
             </div>
         </div>
         <x-slot:actions>
-            <x-mary-button label="Batal" wire:click="$set('confirmingDestroy', false)"
-                class="btn-ghost text-black" />
             <x-mary-button label="Ya, Hapus" wire:click="destroy" class="bg-[#FF8040] text-white border-none" />
         </x-slot:actions>
     </x-mary-modal>

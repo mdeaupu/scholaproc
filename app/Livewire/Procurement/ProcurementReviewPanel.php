@@ -234,6 +234,20 @@ class ProcurementReviewPanel extends Component
         $this->dispatch('procurement-request-updated');
     }
 
+    protected function getListeners(): array
+    {
+        return array_merge(parent::getListeners(), [
+            "echo-private:procurement.{$this->procurementRequest->id},ProcurementUpdated" => 'syncProcurement',
+        ]);
+    }
+
+    public function syncProcurement(): void
+    {
+        $this->authorizeInternalStaff();
+        $this->procurementRequest->refresh();
+        $this->loadDetails();
+    }
+
     private function loadDetails(): void
     {
         $this->procurementRequest->load([

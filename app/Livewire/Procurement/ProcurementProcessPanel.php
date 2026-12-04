@@ -328,6 +328,37 @@ class ProcurementProcessPanel extends Component
         $this->showVerification = ! $this->showVerification;
     }
 
+    protected function getListeners(): array
+    {
+        return array_merge(parent::getListeners(), [
+            "echo-private:procurement.{$this->procurementRequest->id},ProcurementUpdated" => 'syncProcurement',
+        ]);
+    }
+
+    public function syncProcurement(): void
+    {
+        $this->procurementRequest->refresh();
+        $this->procurementRequest->load([
+            'items.unit', 'items.negotiations', 'histories.createdBy', 'school', 'supplier',
+            'documents', 'generatedDocuments', 'verificationFiles.uploader', 'verifiedBy',
+        ]);
+        $this->items = $this->procurementRequest->items;
+        $this->isTaxable = (bool) $this->procurementRequest->is_taxable;
+        $this->ppnRate = $this->procurementRequest->ppn_rate ?? 11;
+        $this->pph22Rate = $this->procurementRequest->pph_22_rate ?? 0;
+        $this->pph23Rate = $this->procurementRequest->pph_23_rate ?? 0;
+
+        foreach ($this->procurementRequest->signatories as $sig) {
+            if (isset($this->signatoriesData[$sig->role])) {
+                $this->signatoriesData[$sig->role] = [
+                    'name' => $sig->name,
+                    'nip' => $sig->nip,
+                    'title' => $sig->title,
+                ];
+            }
+        }
+    }
+
     public function render()
     {
         $sortedHistories = $this->procurementRequest->histories

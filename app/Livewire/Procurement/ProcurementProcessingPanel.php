@@ -277,6 +277,21 @@ class ProcurementProcessingPanel extends Component
         ]);
     }
 
+    protected function getListeners(): array
+    {
+        return array_merge(parent::getListeners(), [
+            "echo-private:procurement.{$this->procurementRequest->id},ProcurementUpdated" => 'syncProcurement',
+        ]);
+    }
+
+    public function syncProcurement(): void
+    {
+        $this->authorizeInternal();
+        $this->procurementRequest->refresh();
+        $this->loadDetails();
+        $this->fillSignatoriesForm();
+    }
+
     private function loadDetails(): void
     {
         $this->procurementRequest->load([

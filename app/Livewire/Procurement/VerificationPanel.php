@@ -244,6 +244,20 @@ class VerificationPanel extends Component
         return asset('storage/'.$filePath);
     }
 
+    protected function getListeners(): array
+    {
+        return array_merge(parent::getListeners(), [
+            "echo-private:procurement.{$this->procurementRequest->id},ProcurementUpdated" => 'syncProcurement',
+        ]);
+    }
+
+    public function syncProcurement(): void
+    {
+        $this->authorizeSchool();
+        $this->procurementRequest->refresh();
+        $this->loadFiles();
+    }
+
     public function render()
     {
         return view('livewire.procurement.verification-panel', [

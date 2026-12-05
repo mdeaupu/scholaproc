@@ -39,7 +39,7 @@ class ProcurementReviewPanel extends Component
 
     public function mount(ProcurementRequest $procurementRequest): void
     {
-        $this->authorizeInternalStaff();
+        $this->authorizeAccess();
         $this->procurementRequest = $procurementRequest;
         $this->subsidiaryId = $procurementRequest->subsidiary_id;
         $this->loadDetails();
@@ -63,7 +63,7 @@ class ProcurementReviewPanel extends Component
             $this->procurementRequest->verify(auth()->user());
             $this->verifyModal = false;
             $this->refreshAfterTransition();
-            $this->success('Pengajuan berhasil diverifikasi.');
+            $this->success('Pengajuan berhasil diverifikasi. Langkah berikutnya: tetapkan Anak Perusahaan lalu lanjutkan ke negosiasi.');
         } catch (Exception $exception) {
             $this->error($exception->getMessage());
         }
@@ -86,7 +86,7 @@ class ProcurementReviewPanel extends Component
             $this->refreshAfterTransition();
             $this->revisionModal = false;
             $this->revisionReason = '';
-            $this->success('Permintaan revisi berhasil dicatat.');
+            $this->success('Permintaan revisi berhasil dicatat. Langkah berikutnya: perbaiki data dan kirim ulang pengajuan.');
         } catch (Exception $exception) {
             $this->error($exception->getMessage());
         }
@@ -127,7 +127,7 @@ class ProcurementReviewPanel extends Component
             $this->procurementRequest->startNegotiation(auth()->user());
             $this->refreshAfterTransition();
             $this->negotiationModal = false;
-            $this->success('Pengajuan berhasil diteruskan ke negosiasi.');
+            $this->success('Pengajuan berhasil diteruskan ke negosiasi. Langkah berikutnya: ajukan penawaran harga per item.');
         } catch (Exception $exception) {
             $this->error($exception->getMessage());
         }
@@ -150,10 +150,13 @@ class ProcurementReviewPanel extends Component
             return;
         }
 
-        $this->validate(['subsidiaryId' => ['required', 'integer', 'exists:subsidiaries,id']]);
+        $this->validate([
+            'subsidiaryId' => ['required', 'integer', 'exists:subsidiaries,id'],
+        ]);
+
+        $subsidiary = Subsidiary::query()->findOrFail($this->subsidiaryId);
 
         try {
-            $subsidiary = Subsidiary::query()->findOrFail($this->subsidiaryId);
             if ($this->procurementRequest->officialDocuments()->whereNotNull('issued_at')->exists()) {
                 $this->procurementRequest->correctSubsidiary(
                     $subsidiary,
@@ -163,9 +166,11 @@ class ProcurementReviewPanel extends Component
             } else {
                 $this->procurementRequest->assignSubsidiary($subsidiary, auth()->user());
             }
+
             $this->assignmentReason = '';
+            $this->subsidiaryId = null;
             $this->refreshAfterTransition();
-            $this->success('Anak Perusahaan transaksi berhasil ditetapkan.');
+            $this->success('Anak Perusahaan transaksi berhasil ditetapkan beserta konfigurasi pajak yang tervalidasi.');
         } catch (Exception $exception) {
             $this->error($exception->getMessage());
         }
@@ -216,7 +221,7 @@ class ProcurementReviewPanel extends Component
 
     public function render()
     {
-        $this->authorizeInternalStaff();
+        $this->authorizeAccess();
         $this->loadDetails();
 
         return view('livewire.procurement.procurement-review-panel', [
@@ -243,7 +248,7 @@ class ProcurementReviewPanel extends Component
 
     public function syncProcurement(): void
     {
-        $this->authorizeInternalStaff();
+        $this->authorizeAccess();
         $this->procurementRequest->refresh();
         $this->loadDetails();
     }
@@ -271,5 +276,16 @@ class ProcurementReviewPanel extends Component
         $user = auth()->user();
         abort_unless($user instanceof User && $user->isSchool() && $user->school_id, 403);
         abort_unless($this->procurementRequest->school_id === $user->school_id, 404);
+    }
+
+    private function authorizeAccess(): void
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        abort_unless(
+            $user->isAdmin() || $user->isSuperAdmin()
+            || ($user->isSchool() && (int) $user->school_id === (int) $this->procurementRequest->school_id),
+            403
+        );
     }
 }

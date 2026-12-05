@@ -339,7 +339,7 @@ class ProcurementRequest extends Model
         return $this->belongsTo(User::class, 'subsidiary_assigned_by');
     }
 
-    public function assignSubsidiary(Subsidiary $subsidiary, User $actor): void
+    public function assignSubsidiary(Subsidiary $subsidiary, User $actor, array $taxConfig = []): void
     {
         if (! $actor->isAdmin() && ! $actor->isSuperAdmin()) {
             throw new AuthorizationException('Hanya Admin Pusat yang dapat menetapkan Anak Perusahaan.');
@@ -358,13 +358,21 @@ class ProcurementRequest extends Model
         }
 
         $oldSubsidiaryId = $this->subsidiary_id;
+        $oldTaxSnapshot = $this->tax_snapshot;
         $assignedAt = now();
 
-        DB::transaction(function () use ($subsidiary, $actor, $oldSubsidiaryId, $assignedAt): void {
+        DB::transaction(function () use ($subsidiary, $actor, $oldSubsidiaryId, $oldTaxSnapshot, $assignedAt, $taxConfig): void {
             $this->subsidiary_id = $subsidiary->id;
             $this->subsidiary_assigned_by = $actor->id;
             $this->subsidiary_assigned_at = $assignedAt;
             $this->subsidiary_snapshot = $subsidiary->documentIdentitySnapshot();
+
+            if (! empty($taxConfig)) {
+                $this->applySubsidiaryTaxConfiguration($taxConfig, $actor, $subsidiary);
+            } else {
+                $this->applySubsidiaryTaxConfiguration([], $actor, $subsidiary);
+            }
+
             $this->save();
 
             activity()
@@ -374,8 +382,21 @@ class ProcurementRequest extends Model
                     'old_subsidiary_id' => $oldSubsidiaryId,
                     'new_subsidiary_id' => $subsidiary->id,
                     'subsidiary_assigned_at' => $assignedAt->toIso8601String(),
+                    'old_tax_snapshot' => $oldTaxSnapshot,
+                    'new_tax_snapshot' => $this->tax_snapshot,
                 ])
                 ->log('Anak Perusahaan transaksi ditetapkan atau diganti');
+
+            $this->recordHistory(
+                $actor,
+                $this->status,
+                'Penetapan Anak Perusahaan: '.$subsidiary->name.' · NPWP '.$subsidiary->npwp.
+                ($this->tax_configuration_validated ? ' | Pajak: '.implode(', ', array_filter([
+                    $this->is_taxable ? 'PPN '.$this->ppn_rate.'%' : null,
+                    $this->pph_22_rate !== null ? 'PPh 22 '.$this->pph_22_rate.'%' : null,
+                    $this->pph_23_rate !== null ? 'PPh 23 '.$this->pph_23_rate.'%' : null,
+                ])) : '')
+            );
 
             if ($this->status === self::STATUS_VERIFIED) {
                 $this->issuePlanningDocumentIfReady($actor);
@@ -391,7 +412,159 @@ class ProcurementRequest extends Model
         });
     }
 
-    public function correctSubsidiary(Subsidiary $subsidiary, User $actor, string $reason): void
+    /**
+     * Validasi dan terapkan konfigurasi pajak Anak Perusahaan secara atomik
+     * dalam transaksi yang sama dengan penetapan Anak Perusahaan. Tidak ada
+     * tarif pajak yang diambil berdasarkan asumsi — setiap aturan harus
+     * ada, aktif, sesuai subsidiary, dan tervalidasi secara eksplisit.
+     *
+     * Ketika $taxConfig kosong, aturan pajak aktif milik Anak Perusahaan
+     * diambil secara otomatis dari Master Data Aturan Pajak di belakang
+     * layar (tanpa input manual dari Admin).
+     */
+    private function applySubsidiaryTaxConfiguration(array $taxConfig, User $actor, Subsidiary $subsidiary): void
+    {
+        $autoMode = empty($taxConfig);
+
+        if ($autoMode) {
+            $isTaxable = true;
+            $selectedRules = [];
+        } else {
+            $isTaxable = filter_var($taxConfig['is_taxable'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $selectedRules = is_array($taxConfig['tax_rules'] ?? null) ? $taxConfig['tax_rules'] : [];
+        }
+
+        $rates = [
+            TaxRule::TAX_PPN => null,
+            TaxRule::TAX_PPH22 => null,
+            TaxRule::TAX_PPH23 => null,
+        ];
+        $ruleIds = [];
+        $basis = '';
+
+        if ($isTaxable) {
+            if ($autoMode) {
+                $ppnRule = $this->resolveActiveTaxRule(TaxRule::TAX_PPN, $subsidiary);
+                if (! $ppnRule) {
+                    throw new LogicException('Anak perusahaan terpilih belum memiliki aturan pajak aktif yang valid pada Master Data Aturan Pajak.');
+                }
+                $rates[TaxRule::TAX_PPN] = $this->normalizeRate($ppnRule->rate);
+                $ruleIds[TaxRule::TAX_PPN] = $ppnRule->id;
+
+                if ($this->items()->where('is_pph', true)->exists()) {
+                    foreach ([TaxRule::TAX_PPH22, TaxRule::TAX_PPH23] as $taxType) {
+                        $rule = $this->resolveActiveTaxRule($taxType, $subsidiary);
+                        if (! $rule) {
+                            throw new LogicException('Anak perusahaan terpilih belum memiliki aturan pajak aktif yang valid pada Master Data Aturan Pajak.');
+                        }
+                        $rates[$taxType] = $this->normalizeRate($rule->rate);
+                        $ruleIds[$taxType] = $rule->id;
+                    }
+                }
+
+                $basis = 'Aturan pajak aktif (otomatis): '.implode(', ', array_values($ruleIds));
+            } else {
+                if (empty($selectedRules[TaxRule::TAX_PPN] ?? null)) {
+                    throw new LogicException('Aturan pajak PPN wajib dipilih dari aturan pajak aktif Anak Perusahaan.');
+                }
+
+                $ppnRule = $this->resolveValidTaxRule((int) $selectedRules[TaxRule::TAX_PPN], TaxRule::TAX_PPN, $subsidiary);
+                $rates[TaxRule::TAX_PPN] = $this->normalizeRate($ppnRule->rate);
+                $ruleIds[TaxRule::TAX_PPN] = $ppnRule->id;
+
+                if ($this->items()->where('is_pph', true)->exists()) {
+                    foreach ([TaxRule::TAX_PPH22, TaxRule::TAX_PPH23] as $taxType) {
+                        $key = $taxType === TaxRule::TAX_PPH22 ? TaxRule::TAX_PPH22 : TaxRule::TAX_PPH23;
+                        if (empty($selectedRules[$key] ?? null)) {
+                            throw new LogicException('Aturan pajak '.$taxType.' wajib dipilih karena terdapat barang yang dikenakan PPh.');
+                        }
+                        $pPhRule = $this->resolveValidTaxRule((int) $selectedRules[$key], $taxType, $subsidiary);
+                        $rates[$taxType] = $this->normalizeRate($pPhRule->rate);
+                        $ruleIds[$taxType] = $pPhRule->id;
+                    }
+                }
+
+                $basis = 'Aturan pajak aktif: '.implode(', ', array_values($ruleIds));
+            }
+        } else {
+            $basis = 'Transaksi non-kena pajak (divalidasi eksplisit).';
+        }
+
+        $this->forceFill([
+            'is_taxable' => $isTaxable,
+            'ppn_rate' => $rates[TaxRule::TAX_PPN],
+            'pph_22_rate' => $rates[TaxRule::TAX_PPH22],
+            'pph_23_rate' => $rates[TaxRule::TAX_PPH23],
+            'tax_configuration_validated' => true,
+            'tax_configuration_basis' => $basis,
+            'tax_configuration_validated_by' => $actor->id,
+            'tax_configuration_validated_at' => now(),
+        ])->save();
+
+        $this->tax_snapshot = $this->taxSnapshot();
+    }
+
+    private function resolveActiveTaxRule(string $taxType, Subsidiary $subsidiary): ?TaxRule
+    {
+        return TaxRule::query()
+            ->active()
+            ->forTaxType($taxType)
+            ->where(function ($query) use ($subsidiary): void {
+                $query->whereNull('subsidiary_id')->orWhere('subsidiary_id', $subsidiary->id);
+            })
+            ->orderByDesc('version')
+            ->get()
+            ->first(fn (TaxRule $rule): bool => $rule->matches(['subsidiary_id' => $subsidiary->id]) && $this->isEligibleTaxRule($rule));
+    }
+
+    private function resolveValidTaxRule(int $ruleId, string $taxType, Subsidiary $subsidiary): TaxRule
+    {
+        $rule = TaxRule::query()
+            ->active()
+            ->forTaxType($taxType)
+            ->find($ruleId);
+
+        if (! $rule) {
+            throw new LogicException('Aturan pajak '.$taxType.' tidak ditemukan atau tidak aktif.');
+        }
+
+        if (! $rule->matches(['subsidiary_id' => $subsidiary->id])) {
+            throw new LogicException('Aturan pajak '.$taxType.' tidak berlaku untuk Anak Perusahaan ini.');
+        }
+
+        if (! $this->isEligibleTaxRule($rule)) {
+            throw new LogicException('Aturan pajak '.$taxType.' belum tervalidasi secara eksplisit (persetujuan, verifikasi, dasar hukum, atau tarif belum lengkap).');
+        }
+
+        return $rule;
+    }
+
+    private function isEligibleTaxRule(TaxRule $rule): bool
+    {
+        return $rule->approved_by !== null
+            && $rule->approved_at !== null
+            && $rule->verified_by !== null
+            && $rule->verified_at !== null
+            && trim((string) $rule->legal_basis) !== ''
+            && $rule->rate !== null
+            && (float) $rule->rate >= 0
+            && (float) $rule->rate <= 100
+            && $rule->calculation_method === 'percentage';
+    }
+
+    private function normalizeRate($value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (! is_numeric($value)) {
+            return null;
+        }
+
+        return (float) $value;
+    }
+
+    public function correctSubsidiary(Subsidiary $subsidiary, User $actor, string $reason, array $taxConfig = []): void
     {
         $this->authorizeInternal($actor);
         $reason = trim($reason);
@@ -400,14 +573,26 @@ class ProcurementRequest extends Model
             throw new LogicException('Alasan koreksi Anak Perusahaan wajib diisi minimal 5 karakter.');
         }
 
+        if ($this->status !== self::STATUS_VERIFIED) {
+            throw new LogicException('Koreksi penetapan Anak Perusahaan hanya dapat dilakukan sebelum proses negosiasi dimulai.');
+        }
+
+        if (! $this->hasSubsidiary()) {
+            throw new LogicException('Koreksi penetapan Anak Perusahaan hanya dapat dilakukan sebelum proses negosiasi dimulai.');
+        }
+
+        if ($this->items()->whereHas('negotiations')->exists()) {
+            throw new LogicException('Koreksi penetapan Anak Perusahaan hanya dapat dilakukan sebelum proses negosiasi dimulai.');
+        }
+
         if (! $subsidiary->isActive()) {
             throw new LogicException('Anak Perusahaan nonaktif tidak dapat ditetapkan.');
         }
 
-        DB::transaction(function () use ($subsidiary, $actor, $reason): void {
+        DB::transaction(function () use ($subsidiary, $actor, $reason, $taxConfig): void {
             $oldId = $this->subsidiary_id;
             $oldSnapshot = $this->subsidiary_snapshot;
-            $oldTax = $this->taxSnapshot();
+            $oldTax = $this->tax_snapshot;
             $this->allowSubsidiaryCorrection = true;
             $this->allowSnapshotCorrection = true;
 
@@ -417,18 +602,10 @@ class ProcurementRequest extends Model
                     'subsidiary_assigned_by' => $actor->id,
                     'subsidiary_assigned_at' => now(),
                     'subsidiary_snapshot' => $subsidiary->documentIdentitySnapshot(),
-                    'is_taxable' => null,
-                    'ppn_rate' => null,
-                    'pph_22_rate' => null,
-                    'pph_23_rate' => null,
-                    'tax_configuration_validated' => false,
-                    'tax_configuration_basis' => null,
-                    'tax_configuration_validated_by' => null,
-                    'tax_configuration_validated_at' => null,
-                    'tax_amount' => null,
-                    'grand_total' => null,
-                    'tax_snapshot' => null,
                 ])->save();
+
+                $this->applySubsidiaryTaxConfiguration($taxConfig, $actor, $subsidiary);
+                $this->save();
             } finally {
                 $this->allowSubsidiaryCorrection = false;
                 $this->allowSnapshotCorrection = false;
@@ -446,11 +623,12 @@ class ProcurementRequest extends Model
                     'new_subsidiary_id' => $subsidiary->id,
                     'old_snapshot' => $oldSnapshot,
                     'new_snapshot' => $this->subsidiary_snapshot,
-                    'invalidated_tax_configuration' => $oldTax,
+                    'old_tax_snapshot' => $oldTax,
+                    'new_tax_snapshot' => $this->tax_snapshot,
                     'reason' => $reason,
                 ])
                 ->log('Koreksi Anak Perusahaan transaksi');
-            $this->recordHistory($actor, $this->status, 'Koreksi Anak Perusahaan: '.$reason);
+            $this->recordHistory($actor, $this->status, 'Koreksi Anak Perusahaan: '.$reason.' (pajak: '.($this->tax_configuration_validated ? 'tervalidasi' : 'di-invalidasi').')');
         });
 
         DB::afterCommit(function () use ($actor): void {
@@ -1064,7 +1242,7 @@ class ProcurementRequest extends Model
                 'tax_configuration_valid' => 'konfigurasi pajak belum tervalidasi',
                 'all_quantities_received' => 'penerimaan barang belum penuh',
                 'no_open_follow_ups' => 'tindak lanjut penerimaan masih terbuka',
-                'has_signatories' => 'penandatangan sekolah (Kepala Sekolah, Pemeriksa, Bendahara) belum lengkap',
+                'has_signatories' => 'penandatangan sekolah (Kepala Sekolah, Pemeriksa) belum lengkap',
                 'has_official_prices' => 'harga resmi barang belum lengkap',
                 'all_items_negotiation_settled' => 'negosiasi barang belum selesai',
                 'administrative_processing_completed' => 'verifikasi penerimaan atau faktur belum tercatat',
@@ -1686,7 +1864,7 @@ class ProcurementRequest extends Model
 
     public function hasSignatories(): bool
     {
-        $requiredRoles = ['headmaster', 'inspector', 'treasurer'];
+        $requiredRoles = ['headmaster', 'inspector'];
         $existingRoles = $this->signatories()->pluck('role')->toArray();
 
         foreach ($requiredRoles as $role) {

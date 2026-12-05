@@ -20,19 +20,23 @@
         <livewire:layout.navigation />
 
         <x-mary-main :with-nav="true" :full-width="true">
-            <x-slot:sidebar drawer="sidebar" class="!h-dvh lg:!h-[calc(100vh-65px)] bg-base-100 border-e border-base-content/10">
-                <livewire:layout.sidebar-menu />
-            </x-slot:sidebar>
+            @unless (auth()->user()?->isSchool())
+                <x-slot:sidebar drawer="sidebar" class="!h-dvh lg:!h-[calc(100vh-65px)] bg-base-100 border-e border-base-content/10">
+                    <livewire:layout.sidebar-menu />
+                </x-slot:sidebar>
+            @endunless
 
-            <x-slot:content>
+            <x-slot:content class="{{ auth()->user()?->isSchool() ? 'max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6' : '' }}">
                 <x-mary-toast />
 
-                @if (isset($header))
-                    <header class="bg-base-100 border-b border-base-content/10 shadow-sm -mx-5 -mt-5 mb-5 lg:-mx-10 lg:-mt-5">
-                        <div class="py-4 px-4 sm:px-6 lg:px-10">
-                            {{ $header }}
-                        </div>
-                    </header>
+                @if (! auth()->user()?->isSchool())
+                    @if (isset($header))
+                        <header class="bg-base-100 border-b border-base-content/10 shadow-sm -mx-5 -mt-5 mb-5 lg:-mx-10 lg:-mt-5">
+                            <div class="py-4 px-4 sm:px-6 lg:px-10">
+                                {{ $header }}
+                            </div>
+                        </header>
+                    @endif
                 @endif
 
                 {{ $slot }}

@@ -49,143 +49,311 @@ new class extends Component {
     }
 }; ?>
 
-<x-mary-nav sticky :full-width="true" class="h-16.25 min-h-16.25">
-    <x-slot:brand>
-        <label for="sidebar" class="btn btn-square btn-ghost swap swap-rotate lg:hidden">
-            <input type="checkbox" />
-            <svg class="swap-off fill-current" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
-                viewBox="0 0 24 24">
-                <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <svg class="swap-on fill-current" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
-                viewBox="0 0 24 24">
-                <path d="M6 18L18 6M6 6l12 12" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-        </label>
+@php
+    $user = auth()->user();
+    $identity = $user?->isSchool() && $user->school?->name ? $user->school->name : $user->name ?? '';
+    $initials = collect(explode(' ', trim($identity)))
+        ->filter()
+        ->take(2)
+        ->map(fn($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+        ->join('');
+    $roleLabel = match (true) {
+        $user?->isSuperAdmin() => 'Superadmin',
+        $user?->isAdmin() => 'Admin',
+        default => 'Sekolah',
+    };
+    $avatarUrl = $user?->avatar_path
+        ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->avatar_path)
+        : null;
+    $hasAvatar = $avatarUrl && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar_path);
+@endphp
 
-        <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-3">
-            <img src="https://www.keuangan-msa.com/assets/global/images/msa-bulat.png" alt="Scholaproc"
-                class="w-9 h-9 rounded-full object-cover shrink-0" />
-            <span class="leading-tight text-left">
-                <span class="block font-extrabold text-sm sm:text-base text-gray-900">Scholaproc</span>
-            </span>
-        </a>
-    </x-slot:brand>
+@if ($user?->isSchool())
+    <div>
+        <header x-data="{ open: false }" @click.outside="open = false" class="sticky top-0 z-30 bg-white border-b border-gray-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16 gap-4">
+                    <!-- Kiri: Logo + Menu Navigasi Desktop -->
+                    <div class="flex items-center gap-8 min-w-0">
+                        <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-3 shrink-0">
+                            <img src="https://www.keuangan-msa.com/assets/global/images/msa-bulat.png" alt="Scholaproc"
+                                class="w-9 h-9 rounded-full object-cover shrink-0" />
+                            <span class="leading-tight text-left">
+                                <span class="block font-extrabold text-sm sm:text-base text-gray-900">Scholaproc</span>
+                            </span>
+                        </a>
+                        <nav class="hidden md:flex items-center gap-1.5">
+                            <a href="{{ route('dashboard') }}" wire:navigate
+                                class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-2
+                                       {{ request()->routeIs('dashboard*') ? 'bg-blue-50 text-[#0046FF] font-semibold border-b-2 border-[#0046FF]' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50' }}">
+                                <x-mary-icon name="o-squares-2x2" class="w-4 h-4" /> Dashboard
+                            </a>
+                            <a href="{{ route('procurement.index') }}" wire:navigate
+                                class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-2
+                                       {{ request()->routeIs('procurement.*') ? 'bg-blue-50 text-[#0046FF] font-semibold border-b-2 border-[#0046FF]' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50' }}">
+                                <x-mary-icon name="o-shopping-cart" class="w-4 h-4" /> Pengadaan
+                            </a>
+                            <a href="{{ route('notifications.inbox') }}" wire:navigate
+                                class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-2
+                                       {{ request()->routeIs('notifications.*') ? 'bg-blue-50 text-[#0046FF] font-semibold border-b-2 border-[#0046FF]' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50' }}">
+                                <x-mary-icon name="o-bell" class="w-4 h-4" /> Notifikasi
+                            </a>
+                        </nav>
+                    </div>
 
-    <x-slot:actions>
-        @php
-            $user = auth()->user();
-            $identity = $user?->isSchool() && $user->school?->name ? $user->school->name : $user->name ?? '';
-            $initials = collect(explode(' ', trim($identity)))
-                ->filter()
-                ->take(2)
-                ->map(fn($part) => mb_strtoupper(mb_substr($part, 0, 1)))
-                ->join('');
-            $roleLabel = match (true) {
-                $user?->isSuperAdmin() => 'Superadmin',
-                $user?->isAdmin() => 'Admin',
-                default => 'Sekolah',
-            };
-        @endphp
-        @php
-            $avatarUrl = $user?->avatar_path
-                ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->avatar_path)
-                : null;
-            $hasAvatar = $avatarUrl && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar_path);
-        @endphp
+                    <!-- Kanan: Lonceng Notifikasi + Dropdown Profil + Toggle Mobile -->
+                    <div class="flex items-center gap-3 shrink-0">
+                        <!-- Notifikasi Bell -->
+                        <x-mary-dropdown right>
+                            <x-slot:trigger>
+                                <button class="btn btn-ghost btn-circle relative" title="Notifikasi">
+                                    <x-mary-icon name="o-bell-alert" class="w-6 h-6 text-gray-600" />
+                                    @if (count($notifications))
+                                        <span
+                                            class="badge badge-error badge-xs absolute top-0 right-0 -mt-1 -me-1 text-white font-bold">
+                                            {{ count($notifications) > 9 ? '9+' : count($notifications) }}
+                                        </span>
+                                    @endif
+                                </button>
+                            </x-slot:trigger>
 
-        @if ($user?->isSchool())
+                            <div class="w-80">
+                                <div class="px-4 py-2.5 font-bold text-sm text-gray-900 border-b border-base-content/10">
+                                    Notifikasi Terbaru
+                                </div>
+                                @forelse ($notifications as $notification)
+                                    <li>
+                                        <div class="flex flex-col items-start gap-1 py-2 px-2">
+                                            <span class="text-sm text-gray-700 leading-snug normal-case">
+                                                {{ \Illuminate\Support\Str::limit($notification->message_content, 80) }}</span>
+                                            <span
+                                                class="text-xs text-gray-400">{{ $notification->created_at->diffForHumans() }}</span>
+                                        </div>
+                                    </li>
+                                @empty
+                                    <li>
+                                        <div class="text-sm text-gray-400 normal-case py-2 px-2">Belum ada notifikasi.</div>
+                                    </li>
+                                @endforelse
+                                <li class="border-t border-base-content/10 mt-1">
+                                    <a href="{{ route('notifications.inbox') }}" wire:navigate
+                                        class="text-[#0046FF] font-semibold justify-center text-sm">
+                                        Lihat Semua
+                                    </a>
+                                </li>
+                            </div>
+                        </x-mary-dropdown>
+
+                        <!-- Dropdown Profil -->
+                        <x-mary-dropdown right>
+                            <x-slot:trigger>
+                                <div
+                                    class="bg-base-200 rounded-lg px-2 py-1 sm:px-3 sm:py-1.5 flex items-center gap-2 hover:bg-[#0046FF]/10 hover:text-[#0046FF] transition-colors cursor-pointer list-none">
+                                    @if ($hasAvatar)
+                                        <img src="{{ $avatarUrl }}" alt="{{ $identity }}"
+                                            class="w-7 h-7 rounded-full object-cover shrink-0 sm:w-8 sm:h-8" />
+                                    @else
+                                        <div
+                                            class="w-7 h-7 rounded-full bg-[#0046FF]/10 text-[#0046FF] font-semibold text-[10px] flex items-center justify-center shrink-0 sm:w-8 sm:h-8 sm:text-xs">
+                                            {{ $initials ?: '?' }}
+                                        </div>
+                                    @endif
+                                    <div class="min-w-0 flex flex-col">
+                                        <p class="p-0.5 font-semibold text-[10px] sm:text-xs text-gray-900 truncate leading-none">
+                                            {{ $identity ?: 'Pengguna' }}</p>
+                                        <p class="p-0.5 text-[9px] sm:text-[10px] text-gray-500 truncate sm:block hidden leading-none">
+                                            {{ $roleLabel }}</p>
+                                    </div>
+                                    <x-mary-icon name="o-chevron-down" class="w-3 h-3 text-gray-500 shrink-0 ml-1 sm:ml-2" />
+                                </div>
+                            </x-slot:trigger>
+
+                            <div class="w-48">
+                                <a href="{{ route('profile') }}" wire:navigate
+                                    class="flex items-center gap-2 px-3 py-2 text-sm text-gray-900 hover:bg-base-200! hover:text-[#0046FF] rounded-md transition-colors">
+                                    <x-mary-icon name="o-user-circle" class="w-4 h-4" />
+                                    <span>Profil</span>
+                                </a>
+                                <div class="border-t border-base-content/10 my-1"></div>
+                                <button wire:click="logout"
+                                    class="w-full flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors text-left">
+                                    <x-mary-icon name="o-power" class="w-4 h-4" />
+                                    <span>Logout</span>
+                                </button>
+                            </div>
+                        </x-mary-dropdown>
+
+                        <!-- Toggle Menu Mobile -->
+                        <button @click="open = ! open" class="md:hidden btn btn-square btn-ghost text-gray-600 hover:text-[#0046FF] hover:bg-[#0046FF]/10">
+                            <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Menu Mobile Responsif -->
+                <div x-show="open"
+                     x-cloak
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0 -translate-y-2"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 -translate-y-2"
+                     class="md:hidden border-t border-gray-100 py-3 space-y-1">
+                    <a href="{{ route('dashboard') }}" wire:navigate @click="open = false"
+                        class="block px-4 py-2 rounded-lg text-sm font-medium transition-colors
+                               {{ request()->routeIs('dashboard*') ? 'bg-blue-50 text-[#0046FF] font-semibold' : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900' }}">
+                        <x-mary-icon name="o-squares-2x2" class="w-4 h-4 mr-3" /> Dashboard
+                    </a>
+                    <a href="{{ route('procurement.index') }}" wire:navigate @click="open = false"
+                        class="block px-4 py-2 rounded-lg text-sm font-medium transition-colors
+                               {{ request()->routeIs('procurement.*') ? 'bg-blue-50 text-[#0046FF] font-semibold' : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900' }}">
+                        <x-mary-icon name="o-shopping-cart" class="w-4 h-4 mr-3" /> Pengadaan
+                    </a>
+                    <a href="{{ route('notifications.inbox') }}" wire:navigate @click="open = false"
+                        class="block px-4 py-2 rounded-lg text-sm font-medium transition-colors
+                               {{ request()->routeIs('notifications.*') ? 'bg-blue-50 text-[#0046FF] font-semibold' : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900' }}">
+                        <x-mary-icon name="o-bell" class="w-4 h-4 mr-3" /> Notifikasi
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <template x-teleport="body">
+            <x-mary-modal wire:model="logoutModal" title="Konfirmasi Keluar" class="backdrop-blur"
+                title-class="text-[#FF8040]">
+                <div class="flex items-start gap-4">
+                    <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
+                        <x-mary-icon name="o-power" class="w-7 h-7" />
+                    </div>
+                </div>
+            </x-mary-modal>
+        </template>
+    </div>
+@else
+    <x-mary-nav sticky :full-width="true" class="h-16.25 min-h-16.25">
+        <x-slot:brand>
+            @unless ($user?->isSchool())
+                <label for="sidebar" class="btn btn-square btn-ghost swap swap-rotate lg:hidden">
+                    <input type="checkbox" />
+                    <svg class="swap-off fill-current" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+                        viewBox="0 0 24 24">
+                        <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" fill="none"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <svg class="swap-on fill-current" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+                        viewBox="0 0 24 24">
+                        <path d="M6 18L18 6M6 6l12 12" stroke="currentColor" stroke-width="2" fill="none"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </label>
+            @endunless
+
+            <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-3">
+                <img src="https://www.keuangan-msa.com/assets/global/images/msa-bulat.png" alt="Scholaproc"
+                    class="w-9 h-9 rounded-full object-cover shrink-0" />
+                <span class="leading-tight text-left">
+                    <span class="block font-extrabold text-sm sm:text-base text-gray-900">Scholaproc</span>
+                </span>
+            </a>
+        </x-slot:brand>
+
+        <x-slot:actions>
+            @if ($user?->isSchool())
+                <x-mary-dropdown right>
+                    <x-slot:trigger>
+                        <button class="btn btn-ghost btn-circle relative" title="Notifikasi">
+                            <x-mary-icon name="o-bell-alert" class="w-6 h-6 text-gray-600" />
+                            @if (count($notifications))
+                                <span
+                                    class="badge badge-error badge-xs absolute top-0 right-0 -mt-1 -me-1 text-white font-bold">
+                                    {{ count($notifications) > 9 ? '9+' : count($notifications) }}
+                                </span>
+                            @endif
+                        </button>
+                    </x-slot:trigger>
+
+                    <div class="w-80">
+                        <div class="px-4 py-2.5 font-bold text-sm text-gray-900 border-b border-base-content/10">
+                            Notifikasi Terbaru
+                        </div>
+                        @forelse ($notifications as $notification)
+                            <li>
+                                <div class="flex flex-col items-start gap-1 py-2 px-2">
+                                    <span class="text-sm text-gray-700 leading-snug normal-case">
+                                        {{ \Illuminate\Support\Str::limit($notification->message_content, 80) }}</span>
+                                    <span
+                                        class="text-xs text-gray-400">{{ $notification->created_at->diffForHumans() }}</span>
+                                </div>
+                            </li>
+                        @empty
+                            <li>
+                                <div class="text-sm text-gray-400 normal-case py-2 px-2">Belum ada notifikasi.</div>
+                            </li>
+                        @endforelse
+                        <li class="border-t border-base-content/10 mt-1">
+                            <a href="{{ route('notifications.inbox') }}" wire:navigate
+                                class="text-[#0046FF] font-semibold justify-center text-sm">
+                                Lihat Semua
+                            </a>
+                        </li>
+                    </div>
+                </x-mary-dropdown>
+            @endif
+
+            <!-- User Profile Dropdown -->
             <x-mary-dropdown right>
                 <x-slot:trigger>
-                    <button class="btn btn-ghost btn-circle relative" title="Notifikasi">
-                        <x-mary-icon name="o-bell-alert" class="w-6 h-6 text-gray-600" />
-                        @if (count($notifications))
-                            <span
-                                class="badge badge-error badge-xs absolute top-0 right-0 -mt-1 -me-1 text-white font-bold">
-                                {{ count($notifications) > 9 ? '9+' : count($notifications) }}
-                            </span>
+                    <div
+                        class="bg-base-200 rounded-lg px-2 py-1 sm:px-3 sm:py-1.5 flex items-center gap-2 hover:bg-[#0046FF]/10 hover:text-[#0046FF] transition-colors cursor-pointer list-none">
+                        @if ($hasAvatar)
+                            <img src="{{ $avatarUrl }}" alt="{{ $identity }}"
+                                class="w-7 h-7 rounded-full object-cover shrink-0 sm:w-8 sm:h-8" />
+                        @else
+                            <div
+                                class="w-7 h-7 rounded-full bg-[#0046FF]/10 text-[#0046FF] font-semibold text-[10px] flex items-center justify-center shrink-0 sm:w-8 sm:h-8 sm:text-xs">
+                                {{ $initials ?: '?' }}
+                            </div>
                         @endif
-                    </button>
+                        <div class="min-w-0 flex flex-col">
+                            <p class=" p-0.5 font-semibold text-[10px] sm:text-xs text-gray-900 truncate leading-none">
+                                {{ $identity ?: 'Pengguna' }}</p>
+                            <p class="p-0.5 text-[9px] sm:text-[10px] text-gray-500 truncate sm:block hidden leading-none">
+                                {{ $roleLabel }}</p>
+                        </div>
+                        <x-mary-icon name="o-chevron-down" class="w-3 h-3 text-gray-500 shrink-0 ml-1 sm:ml-2" />
+                    </div>
                 </x-slot:trigger>
 
-                <div class="w-80">
-                    <div class="px-4 py-2.5 font-bold text-sm text-gray-900 border-b border-base-content/10">
-                        Notifikasi Terbaru
-                    </div>
-                    @forelse ($notifications as $notification)
-                        <li>
-                            <div class="flex flex-col items-start gap-1 py-2 px-2">
-                                <span class="text-sm text-gray-700 leading-snug normal-case">
-                                    {{ \Illuminate\Support\Str::limit($notification->message_content, 80) }}</span>
-                                <span
-                                    class="text-xs text-gray-400">{{ $notification->created_at->diffForHumans() }}</span>
-                            </div>
-                        </li>
-                    @empty
-                        <li>
-                            <div class="text-sm text-gray-400 normal-case py-2 px-2">Belum ada notifikasi.</div>
-                        </li>
-                    @endforelse
-                    <li class="border-t border-base-content/10 mt-1">
-                        <a href="{{ route('notifications.inbox') }}" wire:navigate
-                            class="text-[#0046FF] font-semibold justify-center text-sm">
-                            Lihat Semua
-                        </a>
-                    </li>
+                <div class="w-48">
+                    <a href="{{ route('profile') }}" wire:navigate
+                        class="flex items-center gap-2 px-3 py-2 text-sm text-gray-900 hover:bg-base-200! hover:text-[#0046FF] rounded-md transition-colors">
+                        <x-mary-icon name="o-user-circle" class="w-4 h-4" />
+                        <span>Profil</span>
+                    </a>
+                    <div class="border-t border-base-content/10 my-1"></div>
+                    <button wire:click="logout"
+                        class="w-full flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors text-left">
+                        <x-mary-icon name="o-power" class="w-4 h-4" />
+                        <span>Logout</span>
+                    </button>
                 </div>
             </x-mary-dropdown>
-        @endif
+        </x-slot:actions>
 
-        <!-- User Profile Dropdown -->
-        <x-mary-dropdown right>
-            <x-slot:trigger>
-                <div
-                    class="bg-base-200 rounded-lg px-2 py-1 sm:px-3 sm:py-1.5 flex items-center gap-2 hover:bg-[#0046FF]/10 hover:text-[#0046FF] transition-colors cursor-pointer list-none">
-                    @if ($hasAvatar)
-                        <img src="{{ $avatarUrl }}" alt="{{ $identity }}"
-                            class="w-7 h-7 rounded-full object-cover shrink-0 sm:w-8 sm:h-8" />
-                    @else
-                        <div
-                            class="w-7 h-7 rounded-full bg-[#0046FF]/10 text-[#0046FF] font-semibold text-[10px] flex items-center justify-center shrink-0 sm:w-8 sm:h-8 sm:text-xs">
-                            {{ $initials ?: '?' }}
-                        </div>
-                    @endif
-                    <div class="min-w-0 flex flex-col">
-                        <p class=" p-0.5 font-semibold text-[10px] sm:text-xs text-gray-900 truncate leading-none">
-                            {{ $identity ?: 'Pengguna' }}</p>
-                        <p class="p-0.5 text-[9px] sm:text-[10px] text-gray-500 truncate sm:block hidden leading-none">
-                            {{ $roleLabel }}</p>
+        <template x-teleport="body">
+            <x-mary-modal wire:model="logoutModal" title="Konfirmasi Keluar" class="backdrop-blur"
+                title-class="text-[#FF8040]">
+                <div class="flex items-start gap-4">
+                    <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
+                        <x-mary-icon name="o-power" class="w-7 h-7" />
                     </div>
-                    <x-mary-icon name="o-chevron-down" class="w-3 h-3 text-gray-500 shrink-0 ml-1 sm:ml-2" />
                 </div>
-            </x-slot:trigger>
-
-            <div class="w-48">
-                <a href="{{ route('profile') }}" wire:navigate
-                    class="flex items-center gap-2 px-3 py-2 text-sm text-gray-900 hover:bg-base-200! hover:text-[#0046FF] rounded-md transition-colors">
-                    <x-mary-icon name="o-user-circle" class="w-4 h-4" />
-                    <span>Profil</span>
-                </a>
-                <div class="border-t border-base-content/10 my-1"></div>
-                <button wire:click="logout"
-                    class="w-full flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors text-left">
-                    <x-mary-icon name="o-power" class="w-4 h-4" />
-                    <span>Logout</span>
-                </button>
-            </div>
-        </x-mary-dropdown>
-    </x-slot:actions>
-
-    <template x-teleport="body">
-        <x-mary-modal wire:model="logoutModal" title="Konfirmasi Keluar" class="backdrop-blur"
-            title-class="text-[#FF8040]">
-            <div class="flex items-start gap-4">
-                <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
-                    <x-mary-icon name="o-power" class="w-7 h-7" />
-                </div>
-            </div>
-        </x-mary-modal>
-    </template>
-</x-mary-nav>
+            </x-mary-modal>
+        </template>
+    </x-mary-nav>
+@endif

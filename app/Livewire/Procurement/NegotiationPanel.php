@@ -122,7 +122,7 @@ class NegotiationPanel extends Component
                 $this->offerNotes ?: null
             );
 
-            $this->success('Tawaran harga berhasil diajukan.');
+            $this->success('Tawaran harga berhasil diajukan. Langkah berikutnya: tunggu tanggapan atau terima penawaran pihak lawan.');
             $this->resetOfferFields();
             $this->loadItems();
         } catch (Exception $e) {
@@ -151,7 +151,18 @@ class NegotiationPanel extends Component
 
         try {
             $negotiation->accept($user);
-            $this->success('Tawaran harga diterima.');
+            $this->procurementRequest->refresh();
+
+            if ($this->procurementRequest->status === ProcurementRequest::STATUS_PRICE_AGREED) {
+                $this->dispatch('procurement-request-updated');
+                if (auth()->user()->isSchool()) {
+                    $this->success('Semua harga telah disepakati. Buka tab Dokumen, konfirmasi Kepala Sekolah, lengkapi Pemeriksa Barang, lalu terbitkan Surat Pesanan.');
+                } else {
+                    $this->success('Semua harga telah disepakati. Menunggu Sekolah menerbitkan Surat Pesanan sebelum pemrosesan pengiriman dimulai.');
+                }
+            } else {
+                $this->success('Tawaran harga diterima. Langkah berikutnya: jika semua harga disepakati, lanjutkan ke tab Dokumen.');
+            }
             $this->loadItems();
         } catch (Exception $e) {
             $this->error($e->getMessage());
@@ -194,7 +205,7 @@ class NegotiationPanel extends Component
 
         try {
             $negotiation->reject($user, $this->rejectReason);
-            $this->success('Tawaran harga ditolak.');
+            $this->success('Tawaran harga ditolak. Langkah berikutnya: ajukan penawaran balik baru jika diperlukan.');
             $this->showRejectModal = false;
             $this->rejectingNegotiationId = null;
             $this->rejectReason = '';

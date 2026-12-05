@@ -16,7 +16,16 @@ class ProcurementDocumentController extends Controller
         string $type,
         DocumentGenerationService $documents
     ): RedirectResponse {
-        abort_unless(auth()->user()->isAdmin() || auth()->user()->isSuperAdmin(), 403);
+        $user = auth()->user();
+
+        if ($type === 'purchase_order') {
+            abort_unless(
+                $user->isSchool() && (int) $user->school_id === (int) $procurementRequest->school_id,
+                403
+            );
+        } else {
+            abort_unless($user->isAdmin() || $user->isSuperAdmin(), 403);
+        }
 
         $documents->issue($procurementRequest, $type, auth()->user());
 

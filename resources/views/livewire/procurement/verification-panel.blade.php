@@ -28,6 +28,15 @@
     $isReceiptCompleted = $isVerified || in_array($procurementRequest->status, $receivedStatuses, true);
     $hasSchoolLeftSection = $remainingToReceive > 0 || !$isVerified;
 
+    $hasDelivery = $latestDelivery !== null;
+    $shippedReadyToReceive = $procurementRequest->items->sum(fn($item): int => max(0, (int) $item->deliveredQuantity() - (int) $item->receivedQuantity(false)));
+    $canSchoolReceive = $isSchool && $hasDelivery && $shippedReadyToReceive > 0
+        && in_array($procurementRequest->status, $recordingStatuses, true);
+    $canShowReceiptForm = $canSchoolReceive && $remainingToReceive > 0 && !$isReceiptCompleted;
+    $allReceived = $procurementRequest->allQuantitiesReceived();
+    $noOpenIssues = !$procurementRequest->hasOpenReceiptFollowUps();
+    $canUploadBast = $isSchool && !$isVerified && $allReceived && $noOpenIssues;
+
     $step2State =
         $receipts->isNotEmpty() || $isReceiptCompleted ? 'done' : ($latestDelivery !== null ? 'active' : 'pending');
     $step3State = $isReceiptCompleted ? 'done' : ($receipts->isNotEmpty() ? 'active' : 'pending');
@@ -207,55 +216,72 @@
 
         @if ($isSchool && $hasSchoolLeftSection)
             <div class="space-y-5 xl:col-span-2">
-                @if ($remainingToReceive > 0)
+
+                @if ($allReceived && !$isVerified)
+                    <div class="{{ $cardClass }} p-5">
+                        <h4 class="mb-1 font-bold text-gray-900">Form Penerimaan</h4>
+                        <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                            Seluruh pesanan telah diterima.
+                        </p>
+                    </div>
+                @elseif (!$hasDelivery)
+                    <div class="{{ $cardClass }} p-5">
+                        <h4 class="mb-1 font-bold text-gray-900">Form Penerimaan</h4>
+                        <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">
+                            Barang sedang dalam tahap persiapan dan pengiriman oleh Admin.
+                            Silakan tunggu hingga pengiriman dikonfirmasi sebelum mencatat penerimaan.
+                        </p>
+                    </div>
+                @elseif ($canShowReceiptForm)
                     <div class="{{ $cardClass }} p-5">
                         <h4 class="mb-1 font-bold text-gray-900">Form Penerimaan</h4>
                         <p class="mb-5 text-xs text-gray-500">Catat tanggal, jumlah, dan kondisi barang yang diterima
                             sekolah.</p>
 
-                        @if ($canRecordReceipt)
-                            <x-mary-form wire:submit="recordReceipt">
-                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                    <x-mary-input label="Tanggal Penerimaan" type="date" wire:model="receiptDate"
-                                        required />
-                                    <x-mary-file label="Bukti Penerimaan" wire:model="receiptProof" />
-                                </div>
+                        <x-mary-form wire:submit="recordReceipt">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <x-mary-input label="Tanggal Penerimaan" type="date" wire:model="receiptDate"
+                                    required />
+                                <x-mary-file label="Bukti Penerimaan" wire:model="receiptProof" />
+                            </div>
 
-                                <div class="mt-5 space-y-4">
-                                    @foreach ($procurementRequest->items as $item)
-                                        <div
-                                            class="grid grid-cols-1 items-end gap-4 rounded-lg border border-gray-100 bg-gray-50 p-4 md:grid-cols-4">
-                                            <div class="md:col-span-2">
-                                                <p class="text-sm font-bold text-gray-900">{{ $item->item_name }}</p>
-                                                <p class="mt-1 text-xs text-gray-500">Pesanan: {{ $item->quantity }}
-                                                    &middot; Dikirim: {{ $item->deliveredQuantity() }}</p>
-                                            </div>
-                                            <x-mary-input label="Jumlah" type="number" min="0"
-                                                wire:model="receiptRows.{{ $item->id }}.quantity" :suffix="$item->unit?->name"
-                                                required />
-                                            <x-mary-select label="Kondisi"
-                                                wire:model="receiptRows.{{ $item->id }}.condition"
-                                                :options="[
-                                                    ['id' => 'good', 'name' => 'Baik'],
-                                                    ['id' => 'incomplete', 'name' => 'Kurang'],
-                                                    ['id' => 'damaged', 'name' => 'Rusak'],
-                                                    ['id' => 'non_conforming', 'name' => 'Tidak Sesuai'],
-                                                ]" option-value="id" option-label="name" required />
+                            <div class="mt-5 space-y-4">
+                                @foreach ($procurementRequest->items as $item)
+                                    <div
+                                        class="grid grid-cols-1 items-end gap-4 rounded-lg border border-gray-100 bg-gray-50 p-4 md:grid-cols-4">
+                                        <div class="md:col-span-2">
+                                            <p class="text-sm font-bold text-gray-900">{{ $item->item_name }}</p>
+                                            <p class="mt-1 text-xs text-gray-500">Pesanan: {{ $item->quantity }}
+                                                &middot; Dikirim: {{ $item->deliveredQuantity() }}</p>
                                         </div>
-                                    @endforeach
-                                </div>
+                                        <x-mary-input label="Jumlah" type="number" min="0"
+                                            wire:model="receiptRows.{{ $item->id }}.quantity" :suffix="$item->unit?->name"
+                                            required />
+                                        <x-mary-select label="Kondisi"
+                                            wire:model="receiptRows.{{ $item->id }}.condition"
+                                            :options="[
+                                                ['id' => 'good', 'name' => 'Baik'],
+                                                ['id' => 'incomplete', 'name' => 'Kurang'],
+                                                ['id' => 'damaged', 'name' => 'Rusak'],
+                                                ['id' => 'non_conforming', 'name' => 'Tidak Sesuai'],
+                                            ]" option-value="id" option-label="name" required />
+                                    </div>
+                                @endforeach
+                            </div>
 
-                                <div class="mt-5 flex justify-start">
-                                    <x-mary-button label="Simpan Penerimaan" icon="o-paper-airplane" type="submit"
-                                        spinner="recordReceipt" class="btn-primary text-white" />
-                                </div>
-                            </x-mary-form>
-                        @else
-                            <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">
-                                Pencatatan penerimaan hanya tersedia saat pesanan sedang diproses, sebagian diterima,
-                                atau dalam sengketa.
-                            </p>
-                        @endif
+                            <div class="mt-5 flex justify-start">
+                                <x-mary-button label="Simpan Penerimaan" icon="o-paper-airplane" type="submit"
+                                    spinner="recordReceipt" class="btn-primary text-white" />
+                            </div>
+                        </x-mary-form>
+                    </div>
+                @else
+                    <div class="{{ $cardClass }} p-5">
+                        <h4 class="mb-1 font-bold text-gray-900">Form Penerimaan</h4>
+                        <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">
+                            Pencatatan penerimaan hanya tersedia saat pesanan sedang diproses, sebagian diterima,
+                            atau dalam sengketa.
+                        </p>
                     </div>
                 @endif
 
@@ -285,31 +311,43 @@
                         </form>
                     </div>
 
-                    <div class="{{ $cardClass }} p-5">
-                        <h4 class="mb-1 text-sm font-bold text-black">Dokumen Bertanda Tangan</h4>
-                        <p class="mb-4 text-xs text-gray-500">Unggah scan BAST, kuitansi (PDF/JPG/PNG, maks 10MB).</p>
-                        <form wire:submit="uploadDocument" class="space-y-3">
-                            <div x-data="{ isDragging: false }" x-on:dragover.prevent="isDragging = true"
-                                x-on:dragleave="isDragging = false" x-on:drop.prevent="isDragging = false"
-                                :class="isDragging ? 'border-[#FF8040] bg-[#FF8040]/5' :
-                                    'border-gray-300 bg-gray-50 hover:border-[#FF8040]/50'"
-                                class="relative rounded-xl border-2 border-dashed p-6 text-center transition-colors">
-                                <input type="file" multiple accept="application/pdf,image/jpeg,image/png"
-                                    wire:model="documentFiles"
-                                    class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
-                                <x-mary-icon name="o-document-text" class="mx-auto mb-2 h-10 w-10 text-gray-400" />
-                                <p class="text-sm text-gray-500">Seret & lepas atau <span
-                                        class="font-medium text-[#FF8040]">klik untuk memilih</span></p>
-                            </div>
-                            <x-mary-input label="Catatan Dokumen (Opsional)" wire:model="documentNotes" />
-                            <div class="flex justify-end">
-                                <x-mary-button label="Unggah Dokumen" icon="o-cloud-arrow-up" type="submit"
-                                    spinner="uploadDocument"
-                                    class="btn-sm border-none bg-[#FF8040] text-white hover:bg-[#FF8040]/90"
-                                    @disabled="empty($documentFiles)" />
-                            </div>
-                        </form>
-                    </div>
+                    {{-- C7: Gate BAST upload until all received and no open issues --}}
+                    @if ($canUploadBast)
+                        <div class="{{ $cardClass }} p-5">
+                            <h4 class="mb-1 text-sm font-bold text-black">Dokumen Bertanda Tangan (BAST)</h4>
+                            <p class="mb-4 text-xs text-gray-500">Unggah scan BAST yang telah ditandatangani
+                                (PDF/JPG/PNG, maks 10MB).</p>
+                            <form wire:submit="uploadDocument" class="space-y-3">
+                                <div x-data="{ isDragging: false }" x-on:dragover.prevent="isDragging = true"
+                                    x-on:dragleave="isDragging = false" x-on:drop.prevent="isDragging = false"
+                                    :class="isDragging ? 'border-[#FF8040] bg-[#FF8040]/5' :
+                                        'border-gray-300 bg-gray-50 hover:border-[#FF8040]/50'"
+                                    class="relative rounded-xl border-2 border-dashed p-6 text-center transition-colors">
+                                    <input type="file" multiple accept="application/pdf,image/jpeg,image/png"
+                                        wire:model="documentFiles"
+                                        class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
+                                    <x-mary-icon name="o-document-text" class="mx-auto mb-2 h-10 w-10 text-gray-400" />
+                                    <p class="text-sm text-gray-500">Seret & lepas atau <span
+                                            class="font-medium text-[#FF8040]">klik untuk memilih</span></p>
+                                </div>
+                                <x-mary-input label="Catatan Dokumen (Opsional)" wire:model="documentNotes" />
+                                <div class="flex justify-end">
+                                    <x-mary-button label="Unggah Dokumen" icon="o-cloud-arrow-up" type="submit"
+                                        spinner="uploadDocument"
+                                        class="btn-sm border-none bg-[#FF8040] text-white hover:bg-[#FF8040]/90"
+                                        @disabled="empty($documentFiles)" />
+                                </div>
+                            </form>
+                        </div>
+                    @else
+                        <div class="{{ $cardClass }} p-5">
+                            <h4 class="mb-1 text-sm font-bold text-black">Dokumen Bertanda Tangan (BAST)</h4>
+                            <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">
+                                Unggah BAST hanya tersedia setelah seluruh barang diterima lengkap
+                                dan tidak ada kendala penerimaan terbuka yang belum diselesaikan.
+                            </p>
+                        </div>
+                    @endif
                 @endif
             </div>
         @endif
@@ -377,6 +415,13 @@
                                         class="block truncate text-sm font-medium text-black underline hover:text-[#0046FF]">
                                         {{ basename($doc->file_path) }}
                                     </a>
+                                    <p class="mt-0.5 text-xs text-gray-500">
+                                        Diunggah {{ $doc->uploaded_at?->locale('id')->isoFormat('D MMM YYYY HH:mm') }}
+                                    </p>
+                                </div>
+                                <div class="flex-shrink-0">
+                                    <x-mary-badge value="{{ $isVerified ? 'Terdiverifikasi' : 'Menunggu Verifikasi' }}"
+                                        class="{{ $isVerified ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-gray-200 bg-gray-50 text-gray-600' }}" />
                                 </div>
                                 @if ($isSchool && !$isVerified)
                                     <button wire:click="openDeleteModal({{ $doc->id }})"

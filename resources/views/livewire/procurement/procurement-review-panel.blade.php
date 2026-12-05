@@ -5,8 +5,8 @@
         $canStartNegotiation = $request->canStartNegotiation();
         $hasIssuedDocuments = $request->officialDocuments()->whereNotNull('issued_at')->exists();
         $canChangeSubsidiary =
-            $request->status === \App\Models\ProcurementRequest::STATUS_VERIFIED ||
-            ($request->status !== \App\Models\ProcurementRequest::STATUS_NEGOTIATION && $hasIssuedDocuments);
+            $request->status === \App\Models\ProcurementRequest::STATUS_VERIFIED
+            && (!$request->hasSubsidiary() || $request->items()->whereHas('negotiations')->doesntExist());
         $showSubsidiarySection = in_array(
             $request->status,
             [
@@ -72,28 +72,6 @@
                 </div>
             </x-mary-card>
         @endif
-
-        <x-mary-card title="Konfigurasi Pajak Transaksi" separator shadow>
-            <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div class="space-y-1">
-                    @if ($request->isTaxConfigurationValidated())
-                        <p class="text-sm font-medium text-green-700">
-                            Tervalidasi berdasarkan: {{ $request->tax_configuration_basis }}
-                        </p>
-                    @else
-                        <p class="text-sm font-medium text-amber-700">
-                            Belum tervalidasi. Tarif pajak dan total final tidak akan dihitung sebagai nilai final.
-                        </p>
-                    @endif
-                    <p class="text-xs text-gray-500">
-                        Tarif hanya diambil dari aturan pajak aktif yang telah disetujui dan diverifikasi.
-                    </p>
-                </div>
-                <x-mary-button label="Evaluasi Aturan Pajak" icon="o-arrow-path" wire:click="evaluateTaxConfiguration"
-                    spinner="evaluateTaxConfiguration"
-                    class="btn-sm shrink-0 border border-blue-200 bg-white text-[#0046FF] hover:bg-blue-50" />
-            </div>
-        </x-mary-card>
     </div>
 
     <x-mary-modal wire:model="revisionModal" title="Minta Revisi Pengajuan" class="backdrop-blur"

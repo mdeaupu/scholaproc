@@ -25,7 +25,7 @@ class DocumentPanel extends Component
         [
             'type' => 'purchase_order',
             'name' => 'Surat Pesanan',
-            'description' => 'Surat pesanan yang dibuat oleh Anak Perusahaan',
+            'description' => 'Surat pesanan resmi pengadaan barang/jasa',
         ],
         [
             'type' => 'inspection',
@@ -112,5 +112,6 @@ class DocumentPanel extends Component
     public function syncProcurement(): void
     {
         $this->procurementRequest->refresh();
+        $this->procurementRequest->load('documents');
     }
 }

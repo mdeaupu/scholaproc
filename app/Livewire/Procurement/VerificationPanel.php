@@ -4,6 +4,7 @@ namespace App\Livewire\Procurement;
 
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementVerificationFile;
+use App\Models\User;
 use App\Services\ProcurementProcessingService;
 use Exception;
 use Illuminate\Validation\ValidationException;
@@ -98,7 +99,7 @@ class VerificationPanel extends Component
             $this->procurementRequest->refresh();
             $this->loadFiles();
             $this->resetReceiptForm();
-            $this->success('Penerimaan barang berhasil dicatat.');
+            $this->success('Penerimaan barang berhasil dicatat. Langkah berikutnya: unggah bukti penerimaan dan konfirmasi penerimaan.');
         } catch (Exception $exception) {
             $this->error($exception->getMessage());
         }
@@ -225,7 +226,7 @@ class VerificationPanel extends Component
             $this->procurementRequest->refresh();
             $this->loadFiles();
             $this->showConfirmModal = false;
-            $this->success('Barang telah berhasil diverifikasi diterima.');
+            $this->success('Barang telah berhasil diverifikasi diterima. Langkah berikutnya: tunggu verifikasi Admin untuk menerbitkan BAST.');
 
             $this->dispatch('scroll-to-bast');
         } catch (Exception $e) {
@@ -237,6 +238,17 @@ class VerificationPanel extends Component
     {
         $user = auth()->user();
         abort_unless($user->isSchool() && $user->school_id === $this->procurementRequest->school_id, 403);
+    }
+
+    private function authorizeAccess(): void
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        abort_unless(
+            $user->isAdmin() || $user->isSuperAdmin()
+            || ($user->isSchool() && (int) $user->school_id === (int) $this->procurementRequest->school_id),
+            403
+        );
     }
 
     public function getFileUrl(string $filePath): string
@@ -253,7 +265,7 @@ class VerificationPanel extends Component
 
     public function syncProcurement(): void
     {
-        $this->authorizeSchool();
+        $this->authorizeAccess();
         $this->procurementRequest->refresh();
         $this->loadFiles();
     }

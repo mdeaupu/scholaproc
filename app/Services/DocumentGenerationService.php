@@ -386,18 +386,18 @@ class DocumentGenerationService
         $taxBreakdown = [
             'ppn' => [
                 'rate' => $tax['ppn_rate'] ?? $request->ppn_rate,
-                'amount' => $tax['ppn_amount'] ?? ($tax['validated'] ?? false ? $request->totalPpn() : null),
+                'amount' => $tax['ppn_amount'] ?? null,
             ],
             'pph_22' => [
                 'rate' => $tax['pph_22_rate'] ?? $request->pph_22_rate,
-                'amount' => $tax['pph_22_amount'] ?? ($tax['validated'] ?? false ? $request->totalPph22() : null),
+                'amount' => $tax['pph_22_amount'] ?? null,
             ],
             'pph_23' => [
                 'rate' => $tax['pph_23_rate'] ?? $request->pph_23_rate,
-                'amount' => $tax['pph_23_amount'] ?? ($tax['validated'] ?? false ? $request->totalPph23() : null),
+                'amount' => $tax['pph_23_amount'] ?? null,
             ],
-            'validated' => (bool) ($tax['validated'] ?? false),
-            'basis' => $tax['basis'] ?? null,
+            'validated' => (bool) ($tax['validated'] ?? $request->isTaxConfigurationValidated()),
+            'basis' => $tax['basis'] ?? $request->tax_configuration_basis,
         ];
         $payment = $request->payment()->whereNotNull('confirmed_at')->first();
         $paymentConfirmer = $payment?->confirmed_by

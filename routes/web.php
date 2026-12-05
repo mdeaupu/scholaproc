@@ -88,7 +88,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/{id}/edit', ProcurementRequestForm::class)->name('edit');
         });
         Route::get('/{procurementRequest}', ProcurementRequestDetail::class)->name('show');
-        Route::middleware('role:superadmin|admin')->post(
+        Route::middleware('role:superadmin|admin|school')->post(
             '/{procurementRequest}/documents/{type}',
             [ProcurementDocumentController::class, 'issue']
         )->name('documents.issue');

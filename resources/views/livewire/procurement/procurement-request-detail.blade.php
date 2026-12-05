@@ -9,6 +9,7 @@
         $user = auth()->user();
         $isSchool = $user->isSchool();
         $isInternal = $user->isAdmin() || $user->isSuperAdmin();
+        $poIssued = $request->hasIssuedDocument('purchase_order');
         $canEdit =
             $isSchool &&
             in_array(
@@ -103,11 +104,14 @@
                 default => null,
             },
             'pengiriman' => match (true) {
-                ($isInternal &&
+                $isSchool && $request->status === \App\Models\ProcurementRequest::STATUS_PRICE_AGREED && ! $poIssued
+                    => 'action',
+                $isInternal && $request->status === \App\Models\ProcurementRequest::STATUS_PRICE_AGREED && $poIssued
+                    => 'action',
+                $isInternal &&
                     in_array(
                         $request->status,
                         [
-                            \App\Models\ProcurementRequest::STATUS_PRICE_AGREED,
                             \App\Models\ProcurementRequest::STATUS_PROCESSING,
                             \App\Models\ProcurementRequest::STATUS_PARTIALLY_RECEIVED,
                             \App\Models\ProcurementRequest::STATUS_DISPUTED,
@@ -116,30 +120,19 @@
                             \App\Models\ProcurementRequest::STATUS_PAYMENT_PENDING,
                         ],
                         true,
-                    )) ||
-                    ($isSchool &&
-                        in_array(
-                            $request->status,
-                            [
-                                \App\Models\ProcurementRequest::STATUS_PROCESSING,
-                                \App\Models\ProcurementRequest::STATUS_PARTIALLY_RECEIVED,
-                                \App\Models\ProcurementRequest::STATUS_DISPUTED,
-                            ],
-                            true,
-                        ))
+                    )
                     => 'action',
                 $isSchool &&
                     in_array(
                         $request->status,
                         [
-                            \App\Models\ProcurementRequest::STATUS_PRICE_AGREED,
-                            \App\Models\ProcurementRequest::STATUS_RECEIVED,
-                            \App\Models\ProcurementRequest::STATUS_INVOICED,
-                            \App\Models\ProcurementRequest::STATUS_PAYMENT_PENDING,
+                            \App\Models\ProcurementRequest::STATUS_PROCESSING,
+                            \App\Models\ProcurementRequest::STATUS_PARTIALLY_RECEIVED,
+                            \App\Models\ProcurementRequest::STATUS_DISPUTED,
                         ],
                         true,
                     )
-                    => 'waiting',
+                    => 'action',
                 default => null,
             },
             'dokumen' => $request->status === \App\Models\ProcurementRequest::STATUS_COMPLETED ? 'waiting' : null,
@@ -265,8 +258,9 @@
                 $isNegotiationDone => [
                     'type' => 'done',
                     'title' => 'Negosiasi Harga Selesai',
-                    'desc' =>
-                        'Harga resmi seluruh barang telah disepakati. Proses berlanjut ke tab Pengiriman & Penerimaan.',
+                    'desc' => $isSchool
+                        ? 'Harga resmi telah disepakati. Buka tab Pengiriman & Penerimaan, konfirmasi Kepala Sekolah, lengkapi Pemeriksa Barang, lalu terbitkan Surat Pesanan.'
+                        : 'Harga resmi telah disepakati. Sistem menunggu Sekolah menerbitkan Surat Pesanan sebelum pemrosesan pengiriman dimulai.',
                 ],
                 default => null,
             },
@@ -289,19 +283,33 @@
                     'desc' =>
                         'Pengiriman dan pencatatan penerimaan barang akan terbuka setelah harga seluruh barang disepakati di Ruang Negosiasi.',
                 ],
-                $request->status === \App\Models\ProcurementRequest::STATUS_PRICE_AGREED => $isSchool
-                    ? [
+                $request->status === \App\Models\ProcurementRequest::STATUS_PRICE_AGREED => match (true) {
+                    $isSchool && ! $poIssued => [
                         'type' => 'waiting',
-                        'title' => 'Menunggu Persiapan & Pengiriman dari Admin',
+                        'title' => 'Menunggu Penandatanganan Pemeriksa & Terbitnya Surat Pesanan',
                         'desc' =>
-                            'Harga telah disepakati. Menunggu Admin menerbitkan Surat Pesanan dan menjadwalkan pengiriman barang ke sekolah.',
-                    ]
-                    : [
-                        'type' => 'action',
-                        'title' => 'Siap Diproses & Dikirim',
-                        'desc' =>
-                            'Harga telah disepakati. Klik "Mulai Pemrosesan & Terbitkan Surat Pesanan" di bawah untuk memulai tahap pengiriman.',
+                            'Harga telah disepakati. Lengkapi data Pemeriksa Barang pada tab ini, lalu terbitkan Surat Pesanan agar Admin dapat memulai pemrosesan pengiriman.',
                     ],
+                    $isInternal && ! $poIssued => [
+                        'type' => 'waiting',
+                        'title' => 'Menunggu Sekolah Terbitkan Surat Pesanan',
+                        'desc' =>
+                            'Harga telah disepakati. Sistem menunggu Sekolah melengkapi penandatanganan Pemeriksa dan menerbitkan Surat Pesanan.',
+                    ],
+                    $isSchool && $poIssued => [
+                        'type' => 'waiting',
+                        'title' => 'Surat Pesanan Telah Diterbitkan',
+                        'desc' =>
+                            'Surat Pesanan telah resmi terbit. Menunggu Admin memulai pemrosesan dan pengiriman barang.',
+                    ],
+                    $isInternal && $poIssued => [
+                        'type' => 'action',
+                        'title' => 'Surat Pesanan Telah Diterbitkan',
+                        'desc' =>
+                            'Surat Pesanan telah diterbitkan oleh Sekolah. Klik "Mulai Pemrosesan" untuk memproses pesanan dan pengiriman barang.',
+                    ],
+                    default => null,
+                },
                 in_array(
                     $request->status,
                     [
@@ -382,12 +390,19 @@
                     ],
                     true,
                 )
-                    => [
-                    'type' => 'waiting',
-                    'title' => 'Sebagian Dokumen Menunggu Penerimaan Barang',
-                    'desc' =>
-                        'Dokumen tahap awal sudah dapat diunduh jika tersedia. BAST, Invoice, dan Kuitansi akan terbit setelah barang diterima dan diverifikasi.',
-                ],
+                    => $isSchool && $request->status === \App\Models\ProcurementRequest::STATUS_PRICE_AGREED
+                    ? [
+                        'type' => 'action',
+                        'title' => 'Terbitkan Surat Pesanan (SP)',
+                        'desc' =>
+                            'Langkah 1: Konfirmasi Kepala Sekolah (diambil otomatis dari data sekolah) dan simpan data Pemeriksa Barang. Langkah 2: Klik "Terbitkan Surat Pesanan" setelah data Pemeriksa tersimpan.',
+                    ]
+                    : [
+                        'type' => 'waiting',
+                        'title' => 'Sebagian Dokumen Menunggu Penerimaan Barang',
+                        'desc' =>
+                            'Dokumen tahap awal sudah dapat diunduh jika tersedia. BAST, Invoice, dan Kuitansi akan terbit setelah barang diterima dan diverifikasi.',
+                    ],
                 in_array(
                     $request->status,
                     [
@@ -603,14 +618,16 @@
                 <button type="button" wire:click="setActiveTab('{{ $tab['key'] }}')"
                     @if ($isActive) aria-current="page" @endif
                     @if ($isLocked) disabled title="{{ $lockReason }}" @endif
-                    class="flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm transition-colors
+                    class="flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-all duration-200 ease-in-out
                         {{ $isLocked
-                            ? 'cursor-not-allowed border-transparent text-gray-400 opacity-60'
+                            ? 'cursor-not-allowed border-transparent text-gray-400 bg-gray-50/50 opacity-90 hover:bg-gray-50/50'
                             : ($isActive
-                                ? 'text-blue-600 border-b-2 border-blue-600 font-semibold'
-                                : 'border-transparent text-gray-500 hover:text-gray-700') }}">
-                    <x-mary-icon :name="$isLocked ? 'o-lock-closed' : $tab['icon']" class="h-5 w-5" />
-                    <span>{{ $tab['label'] }}</span>
+                                ? 'cursor-pointer text-blue-600 border-b-2 border-blue-600 font-semibold bg-blue-50/60 shadow-sm'
+                                : 'cursor-pointer border-b-2 border-transparent text-gray-500 bg-white hover:bg-gray-50 hover:border-blue-100 hover:text-gray-700') }}">
+                    <x-mary-icon :name="$isLocked ? 'o-lock-closed' : $tab['icon']"
+                        class="h-5 w-5 shrink-0 transition-colors duration-200
+                            {{ $isLocked ? 'text-gray-400' : ($isActive ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600') }}" />
+                    <span class="transition-colors duration-200">{{ $tab['label'] }}</span>
 
                     @if (!$isLocked && $indicator === 'action')
                         <span class="relative flex h-2.5 w-2.5" title="Giliran Anda bertindak di tab ini">
@@ -623,15 +640,9 @@
                             title="Sedang menunggu pihak terkait"></span>
                     @endif
 
-                    @if ($tab['key'] === 'riwayat' && $request->histories->isNotEmpty())
-                        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
-                            {{ $request->histories->count() }}
-                        </span>
-                    @endif
                 </button>
             @endforeach
         </nav>
-
         {{-- Tab 1: Informasi & Barang --}}
         @if ($activeTab === 'informasi')
             <div class="space-y-4">
@@ -870,7 +881,7 @@
                     </div>
                 @endif
 
-                @if ($isInternal && $request->canShowProcessing())
+                @if (($isInternal || $isSchool) && $request->canShowProcessing())
                     <livewire:procurement.procurement-processing-panel :procurement-request="$request"
                         wire:key="processing-panel-{{ $request->id }}" />
                 @endif

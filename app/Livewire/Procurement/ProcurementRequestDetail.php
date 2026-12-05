@@ -8,6 +8,7 @@ use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Mary\Traits\Toast;
 
@@ -19,6 +20,7 @@ class ProcurementRequestDetail extends Component
 
     public bool $confirmingDeleteDraft = false;
 
+    #[Url(as: 'tab', history: true)]
     public string $activeTab = 'informasi';
 
     public function mount(ProcurementRequest $procurementRequest): void
@@ -29,6 +31,7 @@ class ProcurementRequestDetail extends Component
             $this->activeTab = 'negosiasi';
         }
         $this->loadDetails();
+        $this->advanceTabToStage();
 
         if (session()->has('toast_success')) {
             $this->success(
@@ -113,6 +116,53 @@ class ProcurementRequestDetail extends Component
         };
     }
 
+    private function defaultTabForStatus(string $status): string
+    {
+        return match (true) {
+            in_array($status, [
+                ProcurementRequest::STATUS_DRAFT,
+                ProcurementRequest::STATUS_SUBMITTED,
+                ProcurementRequest::STATUS_NEEDS_REVISION,
+                ProcurementRequest::STATUS_VERIFIED,
+            ], true) => 'informasi',
+            $status === ProcurementRequest::STATUS_NEGOTIATION => 'negosiasi',
+            in_array($status, [
+                ProcurementRequest::STATUS_PRICE_AGREED,
+                ProcurementRequest::STATUS_PROCESSING,
+                ProcurementRequest::STATUS_PARTIALLY_RECEIVED,
+                ProcurementRequest::STATUS_DISPUTED,
+            ], true) => 'pengiriman',
+            in_array($status, [
+                ProcurementRequest::STATUS_RECEIVED,
+                ProcurementRequest::STATUS_INVOICED,
+                ProcurementRequest::STATUS_PAYMENT_PENDING,
+                ProcurementRequest::STATUS_COMPLETED,
+            ], true) => 'dokumen',
+            default => 'informasi',
+        };
+    }
+
+    private function advanceTabToStage(): void
+    {
+        $target = $this->defaultTabForStatus($this->procurementRequest->status);
+
+        if ($this->stageOrder($target) > $this->stageOrder($this->activeTab)) {
+            $this->activeTab = $target;
+        }
+    }
+
+    private function stageOrder(string $tab): int
+    {
+        return match ($tab) {
+            'informasi' => 0,
+            'negosiasi' => 1,
+            'pengiriman' => 2,
+            'dokumen' => 3,
+            'riwayat' => 99,
+            default => -1,
+        };
+    }
+
     public function deleteDraft()
     {
         $this->authorizeSchoolOwner();
@@ -145,9 +195,7 @@ class ProcurementRequestDetail extends Component
         $this->procurementRequest->refresh();
         $this->loadDetails();
 
-        if ($this->procurementRequest->status === ProcurementRequest::STATUS_NEGOTIATION) {
-            $this->activeTab = 'negosiasi';
-        }
+        $this->advanceTabToStage();
     }
 
     protected function getListeners(): array

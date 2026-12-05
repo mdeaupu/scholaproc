@@ -200,270 +200,305 @@
 
     {{-- Detail & Rekap Bertab --}}
     <x-mary-card shadow>
-        <x-mary-tabs wire:model.live="tab" label-class="font-semibold"
-            label-div-class="flex overflow-x-auto gap-1 bg-gray-50 p-1.5 rounded-xl"
-            active-class="bg-white text-[#0046FF] rounded-lg shadow-sm">
-            {{-- Tab 1: Ringkasan --}}
-            <x-mary-tab name="summary" label="Ringkasan" icon="o-chart-bar">
-                <div class="pt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                    @php
-                        $summaryTiles = [
-                            [
-                                'Jumlah Transaksi',
-                                number_format($summary['total_transactions'], 0, ',', '.'),
-                                'text-gray-900',
-                            ],
-                            ['Jumlah Item', number_format($summary['total_item_types'], 0, ',', '.'), 'text-gray-900'],
-                            [
-                                'Total Kuantitas',
-                                number_format($summary['total_quantity'], 0, ',', '.'),
-                                'text-gray-900',
-                            ],
-                            [
-                                'Selesai / Ditolak',
-                                number_format($summary['completed_count'], 0, ',', '.') .
-                                ' / ' .
-                                number_format($summary['rejected_count'], 0, ',', '.'),
-                                'text-gray-900',
-                            ],
-                            [
-                                'Total Estimasi',
-                                'Rp ' . number_format($summary['total_estimated'], 0, ',', '.'),
-                                'text-gray-900',
-                            ],
-                            [
-                                'Total Resmi',
-                                'Rp ' . number_format($summary['total_official'], 0, ',', '.'),
-                                'text-gray-900',
-                            ],
-                            [
-                                'Rata-rata per Transaksi',
-                                'Rp ' . number_format($summary['average_value'], 0, ',', '.'),
-                                'text-gray-900',
-                            ],
-                            [
-                                'Penghematan',
-                                'Rp ' . number_format($summary['saving_amount'], 0, ',', '.'),
-                                'text-green-600',
-                            ],
-                        ];
-                    @endphp
-                    @foreach ($summaryTiles as [$tileLabel, $tileValue, $tileColor])
-                        <div class="bg-gray-50 border border-gray-100 rounded-xl p-4">
-                            <p class="text-xs text-gray-500">{{ $tileLabel }}</p>
-                            <p class="text-lg font-bold mt-1 break-words {{ $tileColor }}">{{ $tileValue }}</p>
-                        </div>
-                    @endforeach
-                </div>
-            </x-mary-tab>
+        <nav class="flex overflow-x-auto border-b border-gray-200 bg-white" aria-label="Menu laporan">
+            @php
+                $tabs = [
+                    ['key' => 'summary', 'label' => 'Ringkasan', 'icon' => 'o-chart-bar'],
+                    ['key' => 'transactions', 'label' => 'Transaksi', 'icon' => 'o-list-bullet'],
+                    ['key' => 'schools', 'label' => 'Per Sekolah', 'icon' => 'o-building-office-2'],
+                    ['key' => 'subsidiaries', 'label' => 'Per Anak Perusahaan', 'icon' => 'o-truck'],
+                    ['key' => 'statuses', 'label' => 'Per Status', 'icon' => 'o-flag'],
+                ];
+            @endphp
+            @foreach ($tabs as $reportTab)
+                @php
+                    $isActive = $tab === $reportTab['key'];
+                @endphp
+                <button type="button" wire:click="$set('tab', '{{ $reportTab['key'] }}')"
+                    @if ($isActive) aria-current="page" @endif
+                    class="flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-all duration-200 ease-in-out
+                        {{ $isActive
+                            ? 'cursor-pointer text-blue-600 border-b-2 border-blue-600 font-semibold bg-blue-50/60 shadow-sm'
+                            : 'cursor-pointer border-b-2 border-transparent text-gray-500 bg-white hover:bg-gray-50 hover:border-blue-100 hover:text-gray-700' }}">
+                    <x-mary-icon name="{{ $reportTab['icon'] }}"
+                        class="h-5 w-5 shrink-0 transition-colors duration-200
+                            {{ $isActive ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600' }}" />
+                    <span class="transition-colors duration-200">{{ $reportTab['label'] }}</span>
+                </button>
+            @endforeach
+        </nav>
 
-            {{-- Tab 2: Daftar Transaksi --}}
-            <x-mary-tab name="transactions" label="Transaksi ({{ $summary['total_transactions'] }})"
-                icon="o-list-bullet">
-                <div class="pt-3">
-                    <div class="overflow-x-auto">
-                        <table class="table w-full">
-                            <thead class="text-gray-500 text-xs">
-                                <tr>
-                                    <th>No. Pengajuan</th>
-                                    <th>Tanggal</th>
-                                    <th>Sekolah</th>
-                                    <th>Anak Perusahaan</th>
-                                    <th>Sumber Dana</th>
-                                    <th>Tahun Anggaran</th>
-                                    <th>Status</th>
-                                    <th class="text-right">Qty</th>
-                                    <th class="text-right">Estimasi</th>
-                                    <th class="text-right">Resmi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($transactions as $transaction)
-                                    @php
-                                        $statusText = strtolower($transaction['status_label'] ?? '');
-                                        $statusClass = match (true) {
-                                            str_contains($statusText, 'tolak') => 'bg-red-100 text-red-600',
-                                            str_contains($statusText, 'selesai') => 'bg-green-100 text-green-700',
-                                            default => 'bg-blue-100 text-blue-700',
-                                        };
-                                    @endphp
-                                    <tr class="hover:bg-slate-50">
-                                        <td class="font-mono text-xs whitespace-nowrap">
-                                            <a href="{{ route('procurement.show', $transaction['uuid']) }}"
-                                                target="_blank" rel="noopener noreferrer"
-                                                class="text-[#0046FF] font-semibold hover:underline">
-                                                {{ $transaction['uuid'] }}
-                                            </a>
-                                        </td>
-                                        <td class="whitespace-nowrap text-sm text-gray-600">
-                                            {{ \Illuminate\Support\Carbon::parse($transaction['requested_at'] ?? $transaction['created_at'])->translatedFormat('d M Y') }}
-                                        </td>
-                                        <td>
-                                            <span
-                                                class="block text-sm font-semibold text-gray-900">{{ $transaction['school_name'] }}</span>
-                                            <span
-                                                class="block text-xs text-gray-400 font-mono">{{ $transaction['school_npsn'] }}</span>
-                                        </td>
-                                        <td class="text-sm text-gray-700">{{ $transaction['subsidiary_name'] }}</td>
-                                        <td class="text-sm text-gray-600">{{ $transaction['funding_source_name'] }}
-                                        </td>
-                                        <td class="text-sm text-gray-600">{{ $transaction['budget_year_name'] }}</td>
-                                        <td>
-                                            <x-mary-badge :value="$transaction['status_label']"
-                                                class="{{ $statusClass }} border-none badge-sm font-semibold" />
-                                        </td>
-                                        <td class="text-right text-sm text-gray-700">
-                                            {{ number_format($transaction['total_quantity'], 0, ',', '.') }}</td>
-                                        <td class="text-right whitespace-nowrap text-sm text-gray-600">
-                                            Rp {{ number_format($transaction['total_estimated'], 0, ',', '.') }}</td>
-                                        <td class="text-right whitespace-nowrap text-sm font-bold text-gray-900">
-                                            Rp {{ number_format($transaction['total_official'], 0, ',', '.') }}</td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="10" class="text-center text-sm text-gray-400 py-8">
-                                            Tidak ada transaksi yang cocok filter.</td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+        {{-- Tab 1: Ringkasan --}}
+        @if ($tab === 'summary')
+            <div class="pt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                @php
+                    $summaryTiles = [
+                        [
+                            'Jumlah Transaksi',
+                            number_format($summary['total_transactions'], 0, ',', '.'),
+                            'text-gray-900',
+                        ],
+                        ['Jumlah Item', number_format($summary['total_item_types'], 0, ',', '.'), 'text-gray-900'],
+                        [
+                            'Total Kuantitas',
+                            number_format($summary['total_quantity'], 0, ',', '.'),
+                            'text-gray-900',
+                        ],
+                        [
+                            'Selesai / Ditolak',
+                            number_format($summary['completed_count'], 0, ',', '.') .
+                            ' / ' .
+                            number_format($summary['rejected_count'], 0, ',', '.'),
+                            'text-gray-900',
+                        ],
+                        [
+                            'Total Estimasi',
+                            'Rp ' . number_format($summary['total_estimated'], 0, ',', '.'),
+                            'text-gray-900',
+                        ],
+                        [
+                            'Total Resmi',
+                            'Rp ' . number_format($summary['total_official'], 0, ',', '.'),
+                            'text-gray-900',
+                        ],
+                        [
+                            'Rata-rata per Transaksi',
+                            'Rp ' . number_format($summary['average_value'], 0, ',', '.'),
+                            'text-gray-900',
+                        ],
+                        [
+                            'Penghematan',
+                            'Rp ' . number_format($summary['saving_amount'], 0, ',', '.'),
+                            'text-green-600',
+                        ],
+                    ];
+                @endphp
+                @foreach ($summaryTiles as [$tileLabel, $tileValue, $tileColor])
+                    <div class="bg-gray-50 border border-gray-100 rounded-xl p-4">
+                        <p class="text-xs text-gray-500">{{ $tileLabel }}</p>
+                        <p class="text-lg font-bold mt-1 break-words {{ $tileColor }}">{{ $tileValue }}</p>
                     </div>
+                @endforeach
+            </div>
+        @endif
 
-                    @if ($summary['total_transactions'] > \App\Services\ReportExportService::TRANSACTION_LIMIT)
-                        <div
-                            class="mt-3 flex items-start gap-2 rounded-lg bg-[#EEF3FF] px-3 py-2 text-xs text-gray-600">
-                            <x-mary-icon name="o-information-circle" class="w-4 h-4 text-[#0046FF] shrink-0 mt-0.5" />
-                            <p>
-                                Preview menampilkan seluruh
-                                {{ number_format($summary['total_transactions'], 0, ',', '.') }}
-                                transaksi ({{ $transactions->count() }} per halaman). Export Excel/PDF membatasi
-                                rincian
-                                maksimal
-                                {{ number_format(\App\Services\ReportExportService::TRANSACTION_LIMIT, 0, ',', '.') }}
-                                baris — angka ringkasan & rekap tetap dihitung dari seluruh data.
-                            </p>
-                        </div>
-                    @endif
+        {{-- Tab 2: Daftar Transaksi --}}
+        @if ($tab === 'transactions')
+            <div class="pt-3">
+                <div class="overflow-x-auto border border-gray-100 rounded-xl bg-white shadow-sm">
+                    <x-mary-table :headers="$transactionHeaders" :rows="$transactions" :sort-by="$sortBy"
+                        class="table-fixed w-full" :row-decoration="['hover:bg-slate-50' => fn() => true]">
+                        @scope('cell_no', $row)
+                            <span class="text-sm text-gray-400">{{ $loop->iteration }}</span>
+                        @endscope
 
-                    <div class="mt-4">{{ $transactions->links('pagination.table') }}</div>
+                        @scope('cell_number', $row)
+                            <span class="font-mono text-sm font-semibold text-[#0046FF] hover:underline whitespace-nowrap"
+                                data-url="{{ route('procurement.show', $row['uuid']) }}">
+                                PGN-{{ \Illuminate\Support\Carbon::parse($row['requested_at'] ?? $row['created_at'])->format('Y') }}-{{ str_pad((string) ($row['id'] ?? ''), 4, '0', STR_PAD_LEFT) }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_created_at', $row)
+                            <span class="text-sm text-gray-600 whitespace-nowrap">
+                                {{ \Illuminate\Support\Carbon::parse($row['requested_at'] ?? $row['created_at'])->translatedFormat('d M Y') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_school_name', $row)
+                            <span class="block text-sm font-semibold text-gray-900">{{ $row['school_name'] }}</span>
+                            <span class="block text-xs text-gray-400 font-mono">{{ $row['school_npsn'] }}</span>
+                        @endscope
+
+                        @scope('cell_status_label', $row)
+                            @php
+                                $statusText = strtolower($row['status_label'] ?? '');
+                                $statusClass = match (true) {
+                                    str_contains($statusText, 'tolak') => 'bg-red-100 text-red-600',
+                                    str_contains($statusText, 'selesai') => 'bg-green-100 text-green-700',
+                                    default => 'bg-blue-100 text-blue-700',
+                                };
+                            @endphp
+                            <x-mary-badge :value="$row['status_label']"
+                                class="{{ $statusClass }} border-none badge-sm font-semibold" />
+                        @endscope
+
+                        @scope('cell_total_quantity', $row)
+                            <span class="text-right text-sm text-gray-700">
+                                {{ number_format($row['total_quantity'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_estimated', $row)
+                            <span class="text-right whitespace-nowrap text-sm text-gray-600">
+                                Rp {{ number_format($row['total_estimated'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_official', $row)
+                            <span class="text-right whitespace-nowrap text-sm font-bold text-gray-900">
+                                Rp {{ number_format($row['total_official'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+                    </x-mary-table>
                 </div>
-            </x-mary-tab>
 
-            {{-- Tab 3: Rekap per Sekolah --}}
-            <x-mary-tab name="schools" label="Per Sekolah ({{ $bySchool->count() }})" icon="o-building-office-2">
-                <div class="pt-3 overflow-x-auto">
-                    <table class="table w-full">
-                        <thead class="text-gray-500 text-xs">
-                            <tr>
-                                <th>Sekolah</th>
-                                <th>NPSN</th>
-                                <th class="text-right">Transaksi</th>
-                                <th class="text-right">Qty</th>
-                                <th class="text-right">Estimasi</th>
-                                <th class="text-right">Resmi</th>
-                                <th class="text-right">Selesai</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($bySchool as $row)
-                                <tr class="hover:bg-slate-50">
-                                    <td class="text-sm font-semibold text-gray-900">{{ $row['school_name'] }}</td>
-                                    <td class="font-mono text-sm text-gray-600">{{ $row['school_npsn'] }}</td>
-                                    <td class="text-right text-sm text-gray-700">
-                                        {{ number_format($row['total_transactions'], 0, ',', '.') }}</td>
-                                    <td class="text-right text-sm text-gray-700">
-                                        {{ number_format($row['total_quantity'], 0, ',', '.') }}</td>
-                                    <td class="text-right whitespace-nowrap text-sm text-gray-600">Rp
-                                        {{ number_format($row['total_estimated'], 0, ',', '.') }}</td>
-                                    <td class="text-right whitespace-nowrap text-sm font-bold text-gray-900">Rp
-                                        {{ number_format($row['total_official'], 0, ',', '.') }}</td>
-                                    <td class="text-right text-sm text-gray-700">
-                                        {{ number_format($row['completed_count'], 0, ',', '.') }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="7" class="text-center text-sm text-gray-400 py-8">
-                                        Tidak ada data sekolah.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </x-mary-tab>
+                @if ($summary['total_transactions'] > \App\Services\ReportExportService::TRANSACTION_LIMIT)
+                    <div
+                        class="mt-3 flex items-start gap-2 rounded-lg bg-[#EEF3FF] px-3 py-2 text-xs text-gray-600">
+                        <x-mary-icon name="o-information-circle" class="w-4 h-4 text-[#0046FF] shrink-0 mt-0.5" />
+                        <p>
+                            Preview menampilkan seluruh
+                            {{ number_format($summary['total_transactions'], 0, ',', '.') }}
+                            transaksi ({{ $transactions->count() }} per halaman). Export Excel/PDF membatasi
+                            rincian
+                            maksimal
+                            {{ number_format(\App\Services\ReportExportService::TRANSACTION_LIMIT, 0, ',', '.') }}
+                            baris — angka ringkasan & rekap tetap dihitung dari seluruh data.
+                        </p>
+                    </div>
+                @endif
 
-            {{-- Tab 4: Rekap per Anak Perusahaan --}}
-            <x-mary-tab name="subsidiaries" label="Per Anak Perusahaan ({{ $bySubsidiary->count() }})"
-                icon="o-truck">
-                <div class="pt-3 overflow-x-auto">
-                    <table class="table w-full">
-                        <thead class="text-gray-500 text-xs">
-                            <tr>
-                                <th>Anak Perusahaan</th>
-                                <th class="text-right">Transaksi</th>
-                                <th class="text-right">Qty</th>
-                                <th class="text-right">Estimasi</th>
-                                <th class="text-right">Resmi</th>
-                                <th class="text-right">Selesai</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($bySubsidiary as $row)
-                                <tr class="hover:bg-slate-50">
-                                    <td class="text-sm font-semibold text-gray-900">{{ $row['subsidiary_name'] }}</td>
-                                    <td class="text-right text-sm text-gray-700">
-                                        {{ number_format($row['total_transactions'], 0, ',', '.') }}</td>
-                                    <td class="text-right text-sm text-gray-700">
-                                        {{ number_format($row['total_quantity'], 0, ',', '.') }}</td>
-                                    <td class="text-right whitespace-nowrap text-sm text-gray-600">Rp
-                                        {{ number_format($row['total_estimated'], 0, ',', '.') }}</td>
-                                    <td class="text-right whitespace-nowrap text-sm font-bold text-gray-900">Rp
-                                        {{ number_format($row['total_official'], 0, ',', '.') }}</td>
-                                    <td class="text-right text-sm text-gray-700">
-                                        {{ number_format($row['completed_count'], 0, ',', '.') }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="text-center text-sm text-gray-400 py-8">
-                                        Tidak ada data anak perusahaan.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 pt-2 text-xs text-slate-500">
+                    <div>
+                        Menampilkan {{ $transactions->firstItem() ?? 0 }}–{{ $transactions->lastItem() ?? 0 }} dari
+                        {{ $transactions->total() }} transaksi
+                    </div>
+                    <div>
+                        {{ $transactions->links('pagination.table') }}
+                    </div>
                 </div>
-            </x-mary-tab>
+            </div>
+        @endif
 
-            {{-- Tab 5: Rekap per Status --}}
-            <x-mary-tab name="statuses" label="Per Status" icon="o-flag">
-                <div class="pt-3 overflow-x-auto">
-                    <table class="table w-full">
-                        <thead class="text-gray-500 text-xs">
-                            <tr>
-                                <th>Status</th>
-                                <th class="text-right">Transaksi</th>
-                                <th class="text-right">Qty</th>
-                                <th class="text-right">Estimasi</th>
-                                <th class="text-right">Resmi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($byStatus as $row)
-                                <tr
-                                    class="{{ $row['total_transactions'] === 0 ? 'text-gray-400' : 'hover:bg-slate-50' }}">
-                                    <td class="text-sm font-semibold">{{ $row['label'] }}</td>
-                                    <td class="text-right text-sm">
-                                        {{ number_format($row['total_transactions'], 0, ',', '.') }}</td>
-                                    <td class="text-right text-sm">
-                                        {{ number_format($row['total_quantity'], 0, ',', '.') }}</td>
-                                    <td class="text-right whitespace-nowrap text-sm">Rp
-                                        {{ number_format($row['total_estimated'], 0, ',', '.') }}</td>
-                                    <td class="text-right whitespace-nowrap text-sm font-bold">Rp
-                                        {{ number_format($row['total_official'], 0, ',', '.') }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+        {{-- Tab 3: Rekap per Sekolah --}}
+        @if ($tab === 'schools')
+            <div class="pt-3">
+                <div class="overflow-x-auto border border-gray-100 rounded-xl bg-white shadow-sm">
+                    <x-mary-table :headers="$schoolHeaders" :rows="$bySchool" :sort-by="$sortBy"
+                        class="table-fixed w-full" :row-decoration="['hover:bg-slate-50' => fn() => true]">
+                        @scope('cell_school_name', $row)
+                            <span class="text-sm font-semibold text-gray-900">{{ $row['school_name'] }}</span>
+                        @endscope
+
+                        @scope('cell_school_npsn', $row)
+                            <span class="font-mono text-sm text-gray-600">{{ $row['school_npsn'] }}</span>
+                        @endscope
+
+                        @scope('cell_total_transactions', $row)
+                            <span class="text-right text-sm text-gray-700">
+                                {{ number_format($row['total_transactions'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_quantity', $row)
+                            <span class="text-right text-sm text-gray-700">
+                                {{ number_format($row['total_quantity'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_estimated', $row)
+                            <span class="text-right whitespace-nowrap text-sm text-gray-600">Rp
+                                {{ number_format($row['total_estimated'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_official', $row)
+                            <span class="text-right whitespace-nowrap text-sm font-bold text-gray-900">Rp
+                                {{ number_format($row['total_official'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_completed_count', $row)
+                            <span class="text-right text-sm text-gray-700">
+                                {{ number_format($row['completed_count'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+                    </x-mary-table>
                 </div>
-            </x-mary-tab>
-        </x-mary-tabs>
+            </div>
+        @endif
+
+        {{-- Tab 4: Rekap per Anak Perusahaan --}}
+        @if ($tab === 'subsidiaries')
+            <div class="pt-3">
+                <div class="overflow-x-auto border border-gray-100 rounded-xl bg-white shadow-sm">
+                    <x-mary-table :headers="$subsidiaryHeaders" :rows="$bySubsidiary" :sort-by="$sortBy"
+                        class="table-fixed w-full" :row-decoration="['hover:bg-slate-50' => fn() => true]">
+                        @scope('cell_subsidiary_name', $row)
+                            <span class="text-sm font-semibold text-gray-900">{{ $row['subsidiary_name'] }}</span>
+                        @endscope
+
+                        @scope('cell_total_transactions', $row)
+                            <span class="text-right text-sm text-gray-700">
+                                {{ number_format($row['total_transactions'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_quantity', $row)
+                            <span class="text-right text-sm text-gray-700">
+                                {{ number_format($row['total_quantity'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_estimated', $row)
+                            <span class="text-right whitespace-nowrap text-sm text-gray-600">Rp
+                                {{ number_format($row['total_estimated'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_official', $row)
+                            <span class="text-right whitespace-nowrap text-sm font-bold text-gray-900">Rp
+                                {{ number_format($row['total_official'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_completed_count', $row)
+                            <span class="text-right text-sm text-gray-700">
+                                {{ number_format($row['completed_count'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+                    </x-mary-table>
+                </div>
+            </div>
+        @endif
+
+        {{-- Tab 5: Rekap per Status --}}
+        @if ($tab === 'statuses')
+            <div class="pt-3">
+                <div class="overflow-x-auto border border-gray-100 rounded-xl bg-white shadow-sm">
+                    <x-mary-table :headers="$statusHeaders" :rows="$byStatus" :sort-by="$sortBy"
+                        class="table-fixed w-full" :row-decoration="['hover:bg-slate-50' => fn() => true]">
+                        @scope('cell_label', $row)
+                            <span class="text-sm font-semibold">{{ $row['label'] }}</span>
+                        @endscope
+
+                        @scope('cell_total_transactions', $row)
+                            <span class="text-right text-sm">
+                                {{ number_format($row['total_transactions'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_quantity', $row)
+                            <span class="text-right text-sm">
+                                {{ number_format($row['total_quantity'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_estimated', $row)
+                            <span class="text-right whitespace-nowrap text-sm">Rp
+                                {{ number_format($row['total_estimated'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+
+                        @scope('cell_total_official', $row)
+                            <span class="text-right whitespace-nowrap text-sm font-bold">Rp
+                                {{ number_format($row['total_official'], 0, ',', '.') }}
+                            </span>
+                        @endscope
+                    </x-mary-table>
+                </div>
+            </div>
+        @endif
     </x-mary-card>
 </div>

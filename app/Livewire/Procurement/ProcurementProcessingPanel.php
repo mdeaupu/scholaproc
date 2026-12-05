@@ -2,16 +2,17 @@
 
 namespace App\Livewire\Procurement;
 
+use App\Events\ProcurementUpdated;
 use App\Livewire\Procurement\Concerns\GuardsWhatsAppProcurement;
 use App\Models\ProcurementPayment;
 use App\Models\ProcurementReceipt;
 use App\Models\ProcurementReceiptItem;
 use App\Models\ProcurementRequest;
-use App\Models\ProcurementSignatory;
 use App\Models\User;
 use App\Services\DocumentGenerationService;
 use App\Services\ProcurementProcessingService;
 use Exception;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Mary\Traits\Toast;
 
@@ -49,21 +50,40 @@ class ProcurementProcessingPanel extends Component
 
     public string $paymentDate = '';
 
-    public array $signatoriesForm = [
-        'headmaster' => ['name' => '', 'nip' => '', 'title' => 'Kepala Sekolah'],
-        'inspector' => ['name' => '', 'nip' => '', 'title' => 'Pemeriksa Barang'],
-        'treasurer' => ['name' => '', 'nip' => '', 'title' => 'Bendahara Sekolah'],
-    ];
+    public bool $confirmingComplete = false;
+
+    public string $inspectorName = '';
+
+    public string $inspectorNip = '';
+
+    public string $inspectorTitle = 'Pemeriksa Barang';
 
     public function mount(ProcurementRequest $procurementRequest): void
     {
-        $this->authorizeInternal();
         $this->procurementRequest = $procurementRequest;
+        $this->authorizeAccess();
         $this->deliveryDate = now()->toDateString();
         $this->receiptDate = now()->toDateString();
         $this->paymentDate = now()->toDateString();
         $this->loadDetails();
-        $this->fillSignatoriesForm();
+        $this->fillInspectorForm();
+        $this->syncPaymentAmount();
+    }
+
+    private function syncPaymentAmount(): void
+    {
+        if (
+            $this->paymentAmount === ''
+            && $this->procurementRequest->invoice
+            && ! $this->procurementRequest->invoice->payment
+        ) {
+            $this->paymentAmount = number_format(
+                (float) $this->procurementRequest->invoice->total_amount,
+                2,
+                '.',
+                ''
+            );
+        }
     }
 
     public function startProcessing(ProcurementProcessingService $service): void
@@ -72,7 +92,7 @@ class ProcurementProcessingPanel extends Component
             return;
         }
 
-        $this->perform(fn () => $service->startProcessing($this->procurementRequest, auth()->user()));
+        $this->perform(fn () => $service->startProcessing($this->procurementRequest, auth()->user()), 'Pemrosesan pesanan dimulai. Langkah berikutnya: catat pengiriman barang ke sekolah.');
     }
 
     public function recordDelivery(ProcurementProcessingService $service): void
@@ -99,9 +119,9 @@ class ProcurementProcessingPanel extends Component
             $this->procurementRequest,
             auth()->user(),
             $this->deliveryDate,
-            $quantities,
+            $this->deliveryQuantities,
             $this->deliveryNotes
-        ));
+        ), 'Pengiriman berhasil dicatat. Langkah berikutnya: verifikasi penerimaan barang oleh sekolah.');
         $this->deliveryNotes = '';
         $this->deliveryQuantities = [];
     }
@@ -133,7 +153,7 @@ class ProcurementProcessingPanel extends Component
             $this->receiptDate,
             $rows,
             $this->receiptNotes
-        ));
+        ), 'Penerimaan barang berhasil dicatat. Langkah berikutnya: unggah bukti dan konfirmasi penerimaan.');
         $this->receiptRows = [];
         $this->receiptNotes = '';
     }
@@ -147,7 +167,7 @@ class ProcurementProcessingPanel extends Component
         }
 
         $receipt = $this->procurementRequest->receipts()->findOrFail($receiptId);
-        $this->perform(fn () => $service->verifyReceipt($receipt, auth()->user()));
+        $this->perform(fn () => $service->verifyReceipt($receipt, auth()->user()), 'Penerimaan berhasil diverifikasi. Langkah berikutnya: proses Invoice setelah BAST diterbitkan.');
     }
 
     public function resolveIssue(int $itemId, ProcurementProcessingService $service): void
@@ -163,7 +183,7 @@ class ProcurementProcessingPanel extends Component
         $item = ProcurementReceiptItem::query()
             ->whereHas('receipt', fn ($query) => $query->where('procurement_request_id', $this->procurementRequest->id))
             ->findOrFail($itemId);
-        $this->perform(fn () => $service->resolveReceiptIssue($item, auth()->user(), $this->resolutionNotes));
+        $this->perform(fn () => $service->resolveReceiptIssue($item, auth()->user(), $this->resolutionNotes), 'Isu penerimaan telah diselesaikan. Langkah berikutnya: lanjutkan verifikasi penerimaan barang.');
         $this->resolutionNotes = '';
     }
 
@@ -173,7 +193,8 @@ class ProcurementProcessingPanel extends Component
             return;
         }
 
-        $this->perform(fn () => $service->processInvoice($this->procurementRequest, auth()->user()));
+        $this->perform(fn () => $service->processInvoice($this->procurementRequest, auth()->user()), 'Invoice berhasil diterbitkan. Langkah berikutnya: catat pembayaran.');
+        $this->syncPaymentAmount();
     }
 
     public function recordPayment(ProcurementProcessingService $service): void
@@ -185,21 +206,29 @@ class ProcurementProcessingPanel extends Component
         }
 
         $this->validate([
-            'paymentAmount' => ['required', 'numeric', 'gt:0'],
+            'paymentAmount' => ['required', 'string', 'max:50'],
             'paymentMethod' => ['required', 'string', 'in:cash,transfer'],
-            'paymentReference' => ['nullable', 'string', 'max:100'],
+            'paymentReference' => ['nullable', 'string', 'max:255'],
             'paymentDate' => ['required', 'date'],
         ]);
 
         $invoice = $this->procurementRequest->invoice()->firstOrFail();
+
+        $amountRaw = (string) $this->paymentAmount;
+        if (str_contains($amountRaw, ',')) {
+            $amountRaw = str_replace('.', '', $amountRaw);
+            $amountRaw = str_replace(',', '.', $amountRaw);
+        }
+        $amount = (float) $invoice->total_amount;
+
         $this->perform(fn () => $service->recordPayment(
             $invoice,
             auth()->user(),
-            (float) $this->paymentAmount,
+            $amount,
             $this->paymentMethod,
             $this->paymentReference,
             $this->paymentDate
-        ));
+        ), 'Pembayaran berhasil dicatat. Langkah berikutnya: konfirmasi pembayaran.');
         $this->paymentAmount = '';
         $this->paymentMethod = '';
         $this->paymentReference = '';
@@ -213,47 +242,176 @@ class ProcurementProcessingPanel extends Component
 
         $payment = $this->procurementRequest->invoice?->payment;
         abort_unless($payment instanceof ProcurementPayment, 404);
-        $this->perform(fn () => $service->confirmPayment($payment, auth()->user()));
+        $this->perform(fn () => $service->confirmPayment($payment, auth()->user()), 'Pembayaran telah dikonfirmasi. Langkah berikutnya: terbitkan Kuitansi.');
     }
 
     public function issueReceipt(DocumentGenerationService $documents): void
     {
-        $this->perform(fn () => $documents->issue($this->procurementRequest, 'receipt', auth()->user()));
+        $this->perform(fn () => $documents->issue($this->procurementRequest, 'receipt', auth()->user()), 'Kuitansi telah diterbitkan.');
+    }
+
+    public function canIssuePurchaseOrder(): bool
+    {
+        $request = $this->procurementRequest;
+
+        return $request->status === ProcurementRequest::STATUS_PRICE_AGREED
+            && $request->isTotalsLocked()
+            && $request->hasSubsidiary()
+            && $request->isTaxConfigurationValidated()
+            && filled($request->school?->principal_name)
+            && ! $request->hasIssuedDocument('purchase_order');
+    }
+
+    public function headmasterSignatory(): ?array
+    {
+        $school = $this->procurementRequest->school;
+        $saved = $this->procurementRequest->signatories->firstWhere('role', 'headmaster');
+
+        if ($saved) {
+            return [
+                'name' => $saved->name,
+                'nip' => $saved->nip,
+                'title' => $saved->title ?: 'Kepala Sekolah',
+            ];
+        }
+
+        return [
+            'name' => $school?->principal_name ?? '-',
+            'nip' => $school?->principal_nip ?? null,
+            'title' => 'Kepala Sekolah',
+        ];
     }
 
     public function saveSignatories(): void
     {
-        $this->authorizeInternal();
+        $this->authorizeSchoolOwner();
+
         $this->validate([
-            'signatoriesForm.headmaster.name' => ['required', 'string', 'max:255'],
-            'signatoriesForm.headmaster.nip' => ['nullable', 'string', 'max:50'],
-            'signatoriesForm.headmaster.title' => ['required', 'string', 'max:100'],
-            'signatoriesForm.inspector.name' => ['required', 'string', 'max:255'],
-            'signatoriesForm.inspector.nip' => ['nullable', 'string', 'max:50'],
-            'signatoriesForm.inspector.title' => ['required', 'string', 'max:100'],
-            'signatoriesForm.treasurer.name' => ['required', 'string', 'max:255'],
-            'signatoriesForm.treasurer.nip' => ['nullable', 'string', 'max:50'],
-            'signatoriesForm.treasurer.title' => ['required', 'string', 'max:100'],
+            'inspectorName' => ['required', 'string', 'max:255'],
+            'inspectorNip' => ['nullable', 'string', 'max:50'],
+            'inspectorTitle' => ['required', 'string', 'max:100'],
         ], [
-            'signatoriesForm.headmaster.name.required' => 'Nama Kepala Sekolah wajib diisi.',
-            'signatoriesForm.inspector.name.required' => 'Nama Pemeriksa wajib diisi.',
-            'signatoriesForm.treasurer.name.required' => 'Nama Bendahara wajib diisi.',
+            'inspectorName.required' => 'Nama Pemeriksa Barang wajib diisi.',
+            'inspectorTitle.required' => 'Jabatan Pemeriksa Barang wajib diisi.',
         ]);
 
-        $this->perform(function (): void {
-            foreach (['headmaster', 'inspector', 'treasurer'] as $role) {
-                $row = $this->signatoriesForm[$role];
+        $school = $this->procurementRequest->school;
+
+        $this->performSchool(function () use ($school): void {
+            $this->procurementRequest->signatories()->updateOrCreate(
+                ['role' => 'headmaster'],
+                [
+                    'name' => $school->principal_name ?? '-',
+                    'nip' => $school->principal_nip,
+                    'title' => 'Kepala Sekolah',
+                ]
+            );
+
+            $this->procurementRequest->signatories()->updateOrCreate(
+                ['role' => 'inspector'],
+                [
+                    'name' => trim((string) $this->inspectorName),
+                    'nip' => trim((string) $this->inspectorNip) !== '' ? trim((string) $this->inspectorNip) : null,
+                    'title' => trim((string) $this->inspectorTitle),
+                ]
+            );
+        }, 'Penandatangan sekolah berhasil disimpan. Kepala Sekolah diisi otomatis dari profil sekolah.');
+
+        $this->fillInspectorForm();
+    }
+
+    public function issuePurchaseOrder(DocumentGenerationService $documents): void
+    {
+        $this->authorizeSchoolOwner();
+
+        $request = $this->procurementRequest;
+
+        if (! $request->isTotalsLocked()) {
+            $this->error('Total harga belum dikunci. Pastikan kesepakatan harga sudah disetujui dan total telah terkunci.');
+
+            return;
+        }
+
+        if (! $request->hasSubsidiary()) {
+            $this->error('Anak Perusahaan belum ditetapkan pada transaksi ini.');
+
+            return;
+        }
+
+        if (! $request->isTaxConfigurationValidated()) {
+            $this->error('Konfigurasi pajak transaksi belum tervalidasi.');
+
+            return;
+        }
+
+        if (blank($request->school?->principal_name)) {
+            $this->error('Data profil sekolah belum lengkap; nama Kepala Sekolah wajib diisi di database sekolah.');
+
+            return;
+        }
+
+        // Auto-simpan data Pemeriksa Barang jika sudah diisi namun belum tersimpan di database.
+        $existingInspector = $request->signatories->firstWhere('role', 'inspector');
+        if (filled($this->inspectorName) && ! $existingInspector) {
+            $this->performSchool(function () use ($request): void {
+                $school = $request->school;
                 $this->procurementRequest->signatories()->updateOrCreate(
-                    ['role' => $role],
+                    ['role' => 'headmaster'],
                     [
-                        'name' => trim((string) $row['name']),
-                        'nip' => trim((string) ($row['nip'] ?? '')) !== '' ? trim((string) $row['nip']) : null,
-                        'title' => trim((string) $row['title']),
+                        'name' => $school->principal_name ?? '-',
+                        'nip' => $school->principal_nip,
+                        'title' => 'Kepala Sekolah',
                     ]
                 );
+
+                $this->procurementRequest->signatories()->updateOrCreate(
+                    ['role' => 'inspector'],
+                    [
+                        'name' => trim((string) $this->inspectorName),
+                        'nip' => trim((string) $this->inspectorNip) !== '' ? trim((string) $this->inspectorNip) : null,
+                        'title' => trim((string) $this->inspectorTitle),
+                    ]
+                );
+            }, 'Penandatangan sekolah berhasil disimpan.');
+
+            $this->loadDetails();
+            $this->fillInspectorForm();
+        }
+
+        $this->performSchool(function () use ($request, $documents): void {
+            $documents->issue($request, 'purchase_order', auth()->user());
+
+            // Auto-transisi ke pemrosesan setelah Surat Pesanan terbit, jika prasyarat terpenuhi.
+            $fresh = $request->fresh();
+            if (
+                $fresh->status === ProcurementRequest::STATUS_PRICE_AGREED
+                && $fresh->isTotalsLocked()
+                && $fresh->hasSubsidiary()
+                && $fresh->isTaxConfigurationValidated()
+                && $fresh->hasIssuedDocument('purchase_order')
+            ) {
+                $fresh->update(['status' => ProcurementRequest::STATUS_PROCESSING]);
+                $fresh->recordHistory(auth()->user(), ProcurementRequest::STATUS_PROCESSING, 'Pemrosesan pesanan dimulai otomatis setelah terbitnya Surat Pesanan.');
+            }
+        }, 'Surat Pesanan telah diterbitkan oleh sekolah. Transaksi telah melanjut ke tahap pemrosesan pengiriman barang.');
+
+        DB::afterCommit(function () use ($request): void {
+            try {
+                $fresh = $request->fresh();
+                ProcurementUpdated::dispatch(
+                    procurementId: $fresh->id,
+                    schoolId: $fresh->school_id,
+                    status: $fresh->status,
+                    eventAction: 'purchase_order_issued',
+                    updatedBy: auth()->id(),
+                );
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal broadcast terbitnya Surat Pesanan', [
+                    'request_id' => $request->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
         });
-        $this->fillSignatoriesForm();
     }
 
     public function complete(): void
@@ -262,18 +420,26 @@ class ProcurementProcessingPanel extends Component
             return;
         }
 
-        $this->perform(fn () => $this->procurementRequest->complete(auth()->user()));
+        $this->perform(fn () => $this->procurementRequest->complete(auth()->user()), 'Pengadaan telah ditandai selesai. Semua administrasi pembayaran dan dokumen telah tuntas.');
+        $this->confirmingComplete = false;
     }
 
     public function render()
     {
-        $this->authorizeInternal();
+        $this->authorizeAccess();
         $this->loadDetails();
 
         return view('livewire.procurement.procurement-processing-panel', [
             'openIssues' => $this->procurementRequest->receipts
                 ->flatMap(fn (ProcurementReceipt $receipt) => $receipt->items)
                 ->where('follow_up_status', ProcurementReceiptItem::FOLLOW_UP_OPEN),
+            'canIssuePurchaseOrder' => $this->canIssuePurchaseOrder(),
+            'poIssued' => $this->procurementRequest->hasIssuedDocument('purchase_order'),
+            'headmaster' => $this->headmasterSignatory(),
+            'signatories' => $this->procurementRequest->signatories->keyBy('role'),
+            'inspectorName' => $this->inspectorName,
+            'inspectorNip' => $this->inspectorNip,
+            'inspectorTitle' => $this->inspectorTitle,
         ]);
     }
 
@@ -286,10 +452,11 @@ class ProcurementProcessingPanel extends Component
 
     public function syncProcurement(): void
     {
-        $this->authorizeInternal();
+        $this->authorizeAccess();
         $this->procurementRequest->refresh();
         $this->loadDetails();
-        $this->fillSignatoriesForm();
+        $this->fillInspectorForm();
+        $this->syncPaymentAmount();
     }
 
     private function loadDetails(): void
@@ -308,60 +475,7 @@ class ProcurementProcessingPanel extends Component
         ]);
     }
 
-    private function fillSignatoriesForm(): void
-    {
-        $existing = $this->procurementRequest->signatories->keyBy('role');
-        $school = $this->procurementRequest->school;
-
-        $previousSignatories = ProcurementSignatory::query()
-            ->whereHas('procurementRequest', fn ($query) => $query
-                ->where('school_id', $this->procurementRequest->school_id)
-                ->whereKeyNot($this->procurementRequest->id))
-            ->orderByDesc('id')
-            ->get()
-            ->unique('role')
-            ->keyBy('role');
-
-        $this->signatoriesForm = [
-            'headmaster' => [
-                'name' => (string) ($existing->get('headmaster')?->name
-                    ?? $previousSignatories->get('headmaster')?->name
-                    ?? $school?->principal_name
-                    ?? ''),
-                'nip' => (string) ($existing->get('headmaster')?->nip
-                    ?? $previousSignatories->get('headmaster')?->nip
-                    ?? $school?->principal_nip
-                    ?? ''),
-                'title' => (string) ($existing->get('headmaster')?->title
-                    ?? $previousSignatories->get('headmaster')?->title
-                    ?? 'Kepala Sekolah'),
-            ],
-            'inspector' => [
-                'name' => (string) ($existing->get('inspector')?->name
-                    ?? $previousSignatories->get('inspector')?->name
-                    ?? ''),
-                'nip' => (string) ($existing->get('inspector')?->nip
-                    ?? $previousSignatories->get('inspector')?->nip
-                    ?? ''),
-                'title' => (string) ($existing->get('inspector')?->title
-                    ?? $previousSignatories->get('inspector')?->title
-                    ?? 'Pemeriksa Barang'),
-            ],
-            'treasurer' => [
-                'name' => (string) ($existing->get('treasurer')?->name
-                    ?? $previousSignatories->get('treasurer')?->name
-                    ?? ''),
-                'nip' => (string) ($existing->get('treasurer')?->nip
-                    ?? $previousSignatories->get('treasurer')?->nip
-                    ?? ''),
-                'title' => (string) ($existing->get('treasurer')?->title
-                    ?? $previousSignatories->get('treasurer')?->title
-                    ?? 'Bendahara Sekolah'),
-            ],
-        ];
-    }
-
-    private function perform(callable $action): void
+    private function perform(callable $action, ?string $successMessage = null): void
     {
         $this->authorizeInternal();
 
@@ -369,7 +483,7 @@ class ProcurementProcessingPanel extends Component
             $action();
             $this->loadDetails();
             $this->dispatch('procurement-request-updated');
-            $this->success('Perubahan pemrosesan berhasil dicatat.');
+            $this->success($successMessage ?? 'Perubahan pemrosesan berhasil dicatat.');
         } catch (Exception $exception) {
             $this->error($exception->getMessage());
         }
@@ -379,5 +493,51 @@ class ProcurementProcessingPanel extends Component
     {
         $user = auth()->user();
         abort_unless($user instanceof User && ($user->isAdmin() || $user->isSuperAdmin()), 403);
+    }
+
+    private function authorizeAccess(): void
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        abort_unless(
+            $user->isAdmin() || $user->isSuperAdmin()
+            || ($user->isSchool() && (int) $user->school_id === (int) $this->procurementRequest->school_id),
+            403
+        );
+    }
+
+    private function authorizeSchoolOwner(): void
+    {
+        $user = auth()->user();
+        abort_unless(
+            $user instanceof User
+            && $user->isSchool()
+            && (int) $user->school_id === (int) $this->procurementRequest->school_id,
+            403
+        );
+    }
+
+    private function fillInspectorForm(): void
+    {
+        $existing = $this->procurementRequest->signatories->keyBy('role');
+        $inspector = $existing->get('inspector');
+
+        $this->inspectorName = (string) ($inspector?->name ?? '');
+        $this->inspectorNip = (string) ($inspector?->nip ?? '');
+        $this->inspectorTitle = (string) ($inspector?->title ?? 'Pemeriksa Barang');
+    }
+
+    private function performSchool(callable $action, ?string $successMessage = null): void
+    {
+        $this->authorizeSchoolOwner();
+
+        try {
+            $action();
+            $this->loadDetails();
+            $this->dispatch('procurement-request-updated');
+            $this->success($successMessage ?? 'Perubahan berhasil dicatat.');
+        } catch (\Throwable $exception) {
+            $this->error($exception->getMessage());
+        }
     }
 }

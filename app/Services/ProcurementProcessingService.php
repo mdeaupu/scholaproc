@@ -40,13 +40,12 @@ class ProcurementProcessingService
                 throw new LogicException('Pesanan hanya dapat diproses setelah harga final dan snapshot Anak Perusahaan tersedia.');
             }
 
-            if (! $request->hasSignatories()) {
-                throw new LogicException('Data penandatangan sekolah (Kepala Sekolah, Pemeriksa Barang, dan Bendahara) wajib dilengkapi sebelum memulai pemrosesan pesanan.');
+            if (! $request->hasIssuedDocument('purchase_order')) {
+                throw new LogicException('Surat Pesanan harus diterbitkan oleh sekolah sebelum pemrosesan dimulai.');
             }
 
             $request->update(['status' => ProcurementRequest::STATUS_PROCESSING]);
             $request->recordHistory($actor, ProcurementRequest::STATUS_PROCESSING, 'Pemrosesan pesanan dimulai.');
-            $this->documents->issue($request, 'purchase_order', $actor);
             activity()->performedOn($request)->causedBy($actor)->log('Pemrosesan pengadaan dimulai');
         });
 

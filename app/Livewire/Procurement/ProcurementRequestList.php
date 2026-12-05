@@ -165,18 +165,32 @@ class ProcurementRequestList extends Component
             ->when($this->filterBudgetYear !== '', fn (Builder $query) => $query->where('budget_year_id', $this->filterBudgetYear))
             ->when($this->filterFundingSource !== '', fn (Builder $query) => $query->where('funding_source_id', $this->filterFundingSource))
             ->when($this->search !== '', function (Builder $query): void {
-                $search = trim($this->search);
-                $query->where(function (Builder $query) use ($search): void {
-                    $query->where('uuid', 'like', '%'.$search.'%')
-                        ->orWhereHas('packageCategory', fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', '%'.$search.'%'));
+                $raw = trim($this->search);
+                // Bersihkan awalan '#' dan spasi jika user menempel format nomor seperti '#PGN-2026-0016'.
+                $term = ltrim($raw, '# ');
 
-                    if (preg_match('/^PGN-(\d{4})-(\d+)$/i', $search, $matches) === 1) {
-                        $query->orWhere(function (Builder $referenceQuery) use ($matches): void {
-                            $referenceQuery->whereYear('created_at', (int) $matches[1])
-                                ->whereKey((int) $matches[2]);
-                        });
-                    } elseif (ctype_digit($search)) {
-                        $query->orWhereKey((int) $search);
+                // Jika input hanya '#' atau kosong setelah dibersihkan, abaikan filter pencarian.
+                if ($term === '') {
+                    return;
+                }
+
+                $escaped = addcslashes($term, '%_\\');
+                $query->where(function (Builder $q) use ($escaped): void {
+                    $q->where($q->qualifyColumn('uuid'), 'like', '%'.$escaped.'%')
+                        ->orWhere($q->qualifyColumn('schools.name'), 'like', '%'.$escaped.'%')
+                        ->orWhereHas('packageCategory', fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', '%'.$escaped.'%'));
+
+                    // Format nomor pengadaan secara parsial: PGN-YYYY-NNNN (dibentuk dari created_at dan id)
+                    $createdAtCol = $q->qualifyColumn('created_at');
+                    $idCol = $q->qualifyColumn('id');
+                    $pgnExpression = DB::getDriverName() === 'sqlite'
+                        ? "('PGN-' || strftime('%Y', {$createdAtCol}) || '-' || printf('%04d', {$idCol}))"
+                        : "CONCAT('PGN-', YEAR({$createdAtCol}), '-', LPAD({$idCol}, 4, '0'))";
+                    $q->orWhereRaw("{$pgnExpression} LIKE ?", ['%'.$escaped.'%']);
+
+                    // Input angka murni: cocokkan ID secara langsung
+                    if (ctype_digit($escaped)) {
+                        $q->orWhere($idCol, (int) $escaped);
                     }
                 });
             })

@@ -60,7 +60,7 @@
 
     <x-mary-card shadow class="mb-6">
         <div class="flex flex-wrap items-center gap-3">
-            <x-mary-input placeholder="Cari kategori atau nomor pengajuan..." wire:model.live.debounce.300ms="search"
+            <x-mary-input placeholder="Cari kategori, nomor pengajuan (PGN-YYYY-NNNN), atau referensi..." wire:model.live.debounce.300ms="search"
                 icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-80" />
             <x-mary-select wire:model.live="filterStatus" :options="collect($statusOptions)
                 ->map(fn($label, $id) => ['id' => $id, 'name' => $label])

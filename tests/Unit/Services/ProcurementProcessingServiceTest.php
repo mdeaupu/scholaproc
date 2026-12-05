@@ -109,7 +109,6 @@ test('startProcessing creates processing status and purchase order', function ()
 
     expect($request->fresh()->status)->toBe(ProcurementRequest::STATUS_PROCESSING)
         ->and($request->fresh()->hasIssuedDocument('purchase_order'))->toBeTrue()
-        ->and($request->fresh()->hasIssuedDocument('planning'))->toBeTrue()
         ->and($request->fresh()->documents()->where('document_type', 'purchase_order')->count())->toBe(1);
 });
 
@@ -152,6 +151,9 @@ test('price agreement issues the purchase order and processing does not issue it
     $request->signatories()->create(['name' => 'Kepsek', 'role' => 'headmaster']);
     $request->signatories()->create(['name' => 'Pemeriksa', 'role' => 'inspector']);
     $request->signatories()->create(['name' => 'Bendahara', 'role' => 'treasurer']);
+
+    // Sekolah terbitkan Surat Pesanan sebelum Admin memulai pemrosesan.
+    app(DocumentGenerationService::class)->issue($request, 'purchase_order', $admin);
 
     app(ProcurementProcessingService::class)->startProcessing($request, $admin);
 

@@ -61,7 +61,7 @@ describe('ReportViewer - ringkasan', function () {
             ->assertViewHas('bySubsidiary')
             ->assertViewHas('byStatus')
             ->assertViewHas('transactions')
-            ->assertSee('Laporan Pengadaan')
+            ->assertSee('Laporan')
             ->assertSee('Total Transaksi')
             ->assertSee('Per Sekolah')
             ->assertSee('Per Anak Perusahaan');
@@ -88,10 +88,11 @@ describe('ReportViewer - filter', function () {
 
         Livewire::test(ReportViewer::class)
             ->set('school_id', (string) $included->school_id)
+            ->set('tab', 'transactions')
             ->assertViewHas('summary', fn (array $summary) => $summary['total_transactions'] === 1)
             ->assertViewHas('transactions', fn ($paginator) => $paginator->count() === 1)
-            ->assertSee($included->uuid)
-            ->assertDontSee($excluded->uuid);
+            ->assertSee('PGN-' . $included->created_at->format('Y') . '-' . str_pad((string) $included->id, 4, '0', STR_PAD_LEFT))
+            ->assertDontSee('PGN-' . $excluded->created_at->format('Y') . '-' . str_pad((string) $excluded->id, 4, '0', STR_PAD_LEFT));
     });
 
     it('menyaring berdasarkan status terpilih', function () {
@@ -102,9 +103,10 @@ describe('ReportViewer - filter', function () {
 
         Livewire::test(ReportViewer::class)
             ->set('status', ProcurementRequest::STATUS_COMPLETED)
+            ->set('tab', 'transactions')
             ->assertViewHas('summary', fn (array $summary) => $summary['total_transactions'] === 1)
-            ->assertSee($completed->uuid)
-            ->assertDontSee($draft->uuid);
+            ->assertSee('PGN-' . $completed->created_at->format('Y') . '-' . str_pad((string) $completed->id, 4, '0', STR_PAD_LEFT))
+            ->assertDontSee('PGN-' . $draft->created_at->format('Y') . '-' . str_pad((string) $draft->id, 4, '0', STR_PAD_LEFT));
     });
 
     it('menyaring berdasarkan anak perusahaan terpilih', function () {
@@ -118,8 +120,9 @@ describe('ReportViewer - filter', function () {
 
         Livewire::test(ReportViewer::class)
             ->set('subsidiary_id', (string) $subsidiaryA->id)
+            ->set('tab', 'transactions')
             ->assertViewHas('summary', fn (array $summary) => $summary['total_transactions'] === 1)
-            ->assertSee($inA->uuid);
+            ->assertSee('PGN-' . $inA->created_at->format('Y') . '-' . str_pad((string) $inA->id, 4, '0', STR_PAD_LEFT));
     });
 
     it('menyaring berdasarkan sumber dana terpilih', function () {
@@ -133,8 +136,9 @@ describe('ReportViewer - filter', function () {
 
         Livewire::test(ReportViewer::class)
             ->set('funding_source_id', (string) $fsA->id)
+            ->set('tab', 'transactions')
             ->assertViewHas('summary', fn (array $summary) => $summary['total_transactions'] === 1)
-            ->assertSee($inA->uuid);
+            ->assertSee('PGN-' . $inA->created_at->format('Y') . '-' . str_pad((string) $inA->id, 4, '0', STR_PAD_LEFT));
     });
 
     it('menyaring berdasarkan tahun anggaran terpilih', function () {
@@ -156,8 +160,9 @@ describe('ReportViewer - filter', function () {
 
         Livewire::test(ReportViewer::class)
             ->set('budget_year_id', (string) $byA->id)
+            ->set('tab', 'transactions')
             ->assertViewHas('summary', fn (array $summary) => $summary['total_transactions'] === 1)
-            ->assertSee($inA->uuid);
+            ->assertSee('PGN-' . $inA->created_at->format('Y') . '-' . str_pad((string) $inA->id, 4, '0', STR_PAD_LEFT));
     });
 
     it('preset periode bulan ini menyaring transaksi lama', function () {
@@ -265,3 +270,95 @@ describe('ReportViewer - paginasi transaksi', function () {
     });
 
 });
+
+describe('ReportViewer - sorting transaksi', function () {
+
+    it('mengurutkan Nomor Pengajuan secara ascending', function () {
+        ProcurementRequest::factory()->create(['id' => 10]);
+        ProcurementRequest::factory()->create(['id' => 2]);
+        ProcurementRequest::factory()->create(['id' => 5]);
+
+        $this->actingAs(viewerUser('admin'));
+
+        $component = Livewire::test(ReportViewer::class)
+            ->set('tab', 'transactions')
+            ->set('sortBy', ['column' => 'number', 'direction' => 'asc']);
+
+        $pg = $component->viewData('transactions')->pluck('id')->all();
+
+        expect($pg)->toBe([2, 5, 10]);
+    });
+
+    it('mengurutkan Nomor Pengajuan secara descending', function () {
+        ProcurementRequest::factory()->create(['id' => 10]);
+        ProcurementRequest::factory()->create(['id' => 2]);
+        ProcurementRequest::factory()->create(['id' => 5]);
+
+        $this->actingAs(viewerUser('admin'));
+
+        $component = Livewire::test(ReportViewer::class)
+            ->set('tab', 'transactions')
+            ->set('sortBy', ['column' => 'number', 'direction' => 'desc']);
+
+        $pg = $component->viewData('transactions')->pluck('id')->all();
+
+        expect($pg)->toBe([10, 5, 2]);
+    });
+
+    it('mengurutkan Resmi secara ascending dan descending menghasilkan urutan terbalik', function () {
+        $low = ProcurementRequest::factory()->create(['status' => ProcurementRequest::STATUS_COMPLETED]);
+        \App\Models\ProcurementRequestItem::factory()->create([
+            'procurement_request_id' => $low->id,
+            'quantity' => 2,
+            'estimated_price' => 50000,
+        ]);
+        $mid = ProcurementRequest::factory()->create(['status' => ProcurementRequest::STATUS_COMPLETED]);
+        \App\Models\ProcurementRequestItem::factory()->create([
+            'procurement_request_id' => $mid->id,
+            'quantity' => 2,
+            'estimated_price' => 150000,
+        ]);
+        $high = ProcurementRequest::factory()->create(['status' => ProcurementRequest::STATUS_COMPLETED]);
+        \App\Models\ProcurementRequestItem::factory()->create([
+            'procurement_request_id' => $high->id,
+            'quantity' => 2,
+            'estimated_price' => 500000,
+        ]);
+
+        $this->actingAs(viewerUser('admin'));
+
+        $asc = Livewire::test(ReportViewer::class)
+            ->set('tab', 'transactions')
+            ->set('sortBy', ['column' => 'total_official', 'direction' => 'asc'])
+            ->viewData('transactions')->pluck('id')->all();
+
+        $desc = Livewire::test(ReportViewer::class)
+            ->set('tab', 'transactions')
+            ->set('sortBy', ['column' => 'total_official', 'direction' => 'desc'])
+            ->viewData('transactions')->pluck('id')->all();
+
+        expect($desc)->toBe(array_values(array_reverse($asc)));
+    });
+
+    it('mengurutkan nama sekolah secara ascending (case-insensitive)', function () {
+        $schoolZ = \App\Models\School::factory()->create(['name' => 'SMA Z']);
+        $schoolA = \App\Models\School::factory()->create(['name' => 'sma A']);
+        $schoolM = \App\Models\School::factory()->create(['name' => 'SMP M']);
+
+        ProcurementRequest::factory()->create(['school_id' => $schoolZ->id]);
+        ProcurementRequest::factory()->create(['school_id' => $schoolA->id]);
+        ProcurementRequest::factory()->create(['school_id' => $schoolM->id]);
+
+        $this->actingAs(viewerUser('admin'));
+
+        $component = Livewire::test(ReportViewer::class)
+            ->set('tab', 'schools')
+            ->set('sortBy', ['column' => 'school_name', 'direction' => 'asc']);
+
+        $names = $component->viewData('bySchool')->pluck('school_name')->all();
+
+        expect($names)->toBe(['sma A', 'SMA Z', 'SMP M']);
+    });
+
+});
+

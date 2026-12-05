@@ -757,3 +757,81 @@ test('review panel only exposes rule-based tax evaluation', function () {
     expect(property_exists($component->instance(), 'ppnRate'))->toBeFalse()
         ->and(method_exists($component->instance(), 'saveTaxConfiguration'))->toBeFalse();
 });
+
+test('school can sign and issue purchase order from processing panel', function () {
+    Storage::fake('public');
+    $letterheadPath = UploadedFile::fake()->image('kop.png')->store('subsidiary-letterheads', 'public');
+
+    $school = School::factory()->create([
+        'name' => 'SMP Contoh',
+        'principal_name' => 'Kepala Sekolah Contoh',
+        'principal_nip' => '123456789012',
+    ]);
+    $schoolUser = User::factory()->school()->create(['school_id' => $school->id]);
+    $admin = User::factory()->admin()->create();
+
+    $request = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'status' => ProcurementRequest::STATUS_VERIFIED,
+    ]);
+    ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $request->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 3,
+        'estimated_price' => 25000,
+        'official_price' => 25000,
+    ]);
+    $subsidiary = Subsidiary::factory()->create(['letterhead_path' => $letterheadPath]);
+    $request->assignSubsidiary($subsidiary, $admin, ['is_taxable' => false]);
+    $request->lockTotals();
+    $request->update([
+        'status' => ProcurementRequest::STATUS_PRICE_AGREED,
+        'tax_configuration_validated' => true,
+        'tax_configuration_validated_at' => now(),
+        'tax_configuration_validated_by' => $admin->id,
+        'tax_configuration_basis' => 'uji coba',
+        'is_taxable' => false,
+    ]);
+
+    // Sekolah membuka tab Pengiriman & Penerimaan dan melihat kartu penandatanganan SP.
+    Livewire::actingAs($schoolUser)
+        ->test(ProcurementProcessingPanel::class, ['procurementRequest' => $request])
+        ->assertStatus(200)
+        ->assertSee('Penandatanganan & Penerbitan Surat Pesanan')
+        ->assertSee($school->principal_name)
+        ->assertSee('Pemeriksa Barang')
+        ->assertSee('Terbitkan Surat Pesanan (SP)');
+
+    // Sekolah menyimpan data Pemeriksa Barang (Kepala Sekolah otomatis dari DB).
+    Livewire::actingAs($schoolUser)
+        ->test(ProcurementProcessingPanel::class, ['procurementRequest' => $request])
+        ->set('inspectorName', 'Pemeriksa Contoh')
+        ->set('inspectorTitle', 'Pemeriksa Barang')
+        ->call('saveSignatories')
+        ->assertHasNoErrors();
+
+    // Sekolah terbitkan Surat Pesanan.
+    Livewire::actingAs($schoolUser)
+        ->test(ProcurementProcessingPanel::class, ['procurementRequest' => $request])
+        ->call('issuePurchaseOrder')
+        ->assertHasNoErrors();
+
+    expect($request->fresh()->hasIssuedDocument('purchase_order'))->toBeTrue()
+        ->and($request->fresh()->documents()->where('document_type', 'purchase_order')->count())->toBe(1)
+        ->and($request->fresh()->signatories->where('role', 'inspector')->first()->name)->toBe('Pemeriksa Contoh');
+});
+
+test('school from another transaction cannot issue purchase order', function () {
+    $school = School::factory()->create(['principal_name' => 'Kepala Sekolah Lain']);
+    $schoolUser = User::factory()->school()->create(['school_id' => $school->id]);
+    $otherSchool = School::factory()->create(['principal_name' => 'Kepala Sekolah Lainnya']);
+    $request = ProcurementRequest::factory()->create([
+        'school_id' => $otherSchool->id,
+        'status' => ProcurementRequest::STATUS_PRICE_AGREED,
+        'totals_locked_at' => now(),
+    ]);
+
+    expect(fn () => app(ProcurementProcessingPanel::class)
+        ->mount($request))
+        ->toThrow(HttpException::class);
+});

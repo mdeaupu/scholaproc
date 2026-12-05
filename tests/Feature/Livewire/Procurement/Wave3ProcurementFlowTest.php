@@ -8,6 +8,7 @@ use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\School;
 use App\Models\Subsidiary;
+use App\Models\TaxRule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -208,6 +209,18 @@ test('assign subsidiary succeeds when WAHA is connected', function () {
     $admin = User::factory()->admin()->create();
     $this->actingAs($admin);
     $subsidiary = Subsidiary::factory()->create();
+    TaxRule::create([
+        'tax_type' => TaxRule::TAX_PPN,
+        'name' => 'PPN Aktif',
+        'status' => TaxRule::STATUS_ACTIVE,
+        'rate' => 11,
+        'calculation_method' => 'percentage',
+        'legal_basis' => 'Dasar hukum untuk pengujian.',
+        'approved_by' => $admin->id,
+        'approved_at' => now(),
+        'verified_by' => $admin->id,
+        'verified_at' => now(),
+    ]);
     $request = ProcurementRequest::factory()->create([
         'status' => ProcurementRequest::STATUS_VERIFIED,
     ]);

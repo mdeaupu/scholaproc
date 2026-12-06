@@ -131,13 +131,11 @@ class ProcurementRequestDetail extends Component
                 ProcurementRequest::STATUS_PROCESSING,
                 ProcurementRequest::STATUS_PARTIALLY_RECEIVED,
                 ProcurementRequest::STATUS_DISPUTED,
-            ], true) => 'pengiriman',
-            in_array($status, [
                 ProcurementRequest::STATUS_RECEIVED,
                 ProcurementRequest::STATUS_INVOICED,
                 ProcurementRequest::STATUS_PAYMENT_PENDING,
-                ProcurementRequest::STATUS_COMPLETED,
-            ], true) => 'dokumen',
+            ], true) => 'pengiriman',
+            $status === ProcurementRequest::STATUS_COMPLETED => 'dokumen',
             default => 'informasi',
         };
     }

@@ -101,6 +101,7 @@
                 ($isSchool && $request->status === \App\Models\ProcurementRequest::STATUS_VERIFIED) ||
                     $request->status === \App\Models\ProcurementRequest::STATUS_NEGOTIATION
                     => 'waiting',
+                $isInternal && $request->status === \App\Models\ProcurementRequest::STATUS_VERIFIED => 'action',
                 default => null,
             },
             'pengiriman' => match (true) {
@@ -133,6 +134,20 @@
                         true,
                     )
                     => 'action',
+                $isSchool &&
+                    in_array(
+                        $request->status,
+                        [
+                            \App\Models\ProcurementRequest::STATUS_PRICE_AGREED,
+                            \App\Models\ProcurementRequest::STATUS_RECEIVED,
+                            \App\Models\ProcurementRequest::STATUS_INVOICED,
+                            \App\Models\ProcurementRequest::STATUS_PAYMENT_PENDING,
+                        ],
+                        true,
+                    )
+                    => 'waiting',
+                $isInternal && $request->status === \App\Models\ProcurementRequest::STATUS_PRICE_AGREED && ! $poIssued
+                    => 'waiting',
                 default => null,
             },
             'dokumen' => $request->status === \App\Models\ProcurementRequest::STATUS_COMPLETED ? 'waiting' : null,

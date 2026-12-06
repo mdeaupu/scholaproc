@@ -537,8 +537,8 @@
                         <x-mary-button label="Hapus Draf" icon="o-trash" wire:click="confirmDeleteDraft"
                             class="btn-sm border border-red-200 bg-white text-red-600 hover:bg-red-50" />
                         <x-mary-button label="Kirim Pengajuan" icon="o-paper-airplane" wire:click="submitRequest"
-                            wire:confirm="Kirim pengajuan ini untuk diverifikasi?" wire:loading.attr="disabled"
-                            spinner="submitRequest" class="btn-sm bg-[#0046FF] text-white hover:bg-[#0046FF]/90" />
+                            wire:loading.attr="disabled" spinner="submitRequest"
+                            class="btn-sm bg-[#0046FF] text-white hover:bg-[#0046FF]/90" />
                     @endif
                 </div>
             </section>

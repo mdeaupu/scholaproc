@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('notifications:cleanup')->daily();
 Schedule::command('notifications:recover')->everyFiveMinutes();
+Schedule::command('notifications:send-school-reminders')->dailyAt('09:00')->timezone('Asia/Jakarta')->withoutOverlapping();

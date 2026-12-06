@@ -19,6 +19,7 @@
                 icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-80" />
             <x-mary-select wire:model.live="channelFilter" :options="[
                 ['id' => 'all', 'name' => 'Semua Channel'],
+                ['id' => 'in_app', 'name' => 'In-App'],
                 ['id' => 'whatsapp', 'name' => 'WhatsApp'],
                 ['id' => 'email', 'name' => 'Email'],
             ]" class="w-40" />
@@ -36,10 +37,13 @@
                 <span class="text-sm text-gray-400">{{ $notif->row_no }}</span>
             @endscope
             @scope('cell_message_content', $notif)
+                @php
+                    $channelIcon = $notif->channel === 'whatsapp' ? 'o-chat-bubble-left-right' : ($notif->channel === 'in_app' ? 'o-bell' : 'o-envelope');
+                @endphp
                 <div class="flex items-start gap-2.5 min-w-0">
                     <span
                         class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
-                        <x-mary-icon name="{{ $notif->channel === 'whatsapp' ? 'o-chat-bubble-left-right' : 'o-envelope' }}"
+                        <x-mary-icon name="{{ $channelIcon }}"
                             class="w-4 h-4" />
                     </span>
                     <div class="min-w-0">
@@ -62,6 +66,8 @@
             @scope('cell_channel', $notif)
                 @if ($notif->channel === 'whatsapp')
                     <x-mary-badge value="WhatsApp" class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
+                @elseif ($notif->channel === 'in_app')
+                    <x-mary-badge value="In-App" class="bg-blue-100 text-blue-700 border-none badge-sm font-semibold" />
                 @else
                     <x-mary-badge value="Email" class="bg-blue-100 text-blue-700 border-none badge-sm font-semibold" />
                 @endif
@@ -97,6 +103,11 @@
                         <span class="badge badge-success badge-sm gap-1">
                             <x-mary-icon name="o-chat-bubble-left" class="w-3 h-3" />
                             WhatsApp
+                        </span>
+                    @elseif ($detailNotification->channel === 'in_app')
+                        <span class="badge badge-info badge-sm gap-1">
+                            <x-mary-icon name="o-bell" class="w-3 h-3" />
+                            In-App
                         </span>
                     @else
                         <span class="badge badge-info badge-sm gap-1">

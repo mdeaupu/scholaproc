@@ -72,7 +72,7 @@
                 <p class="text-sm text-gray-500">Total Notifikasi</p>
                 <p class="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight mt-0.5">
                     {{ number_format($totalNotif, 0, ',', '.') }}</p>
-                <p class="text-xs text-gray-400 mt-1">WhatsApp dan Email</p>
+                <p class="text-xs text-gray-400 mt-1">@if (config('mail.email_notifications_enabled', false)) WhatsApp dan Email @else WhatsApp @endif</p>
             </div>
         </div>
 
@@ -124,11 +124,8 @@
                 ['id' => 'failed', 'name' => 'Gagal'],
                 ['id' => 'pending', 'name' => 'Menunggu'],
             ]" class="w-40" />
-            <x-mary-select wire:model.live="channelFilter" :options="[
-                ['id' => 'all', 'name' => 'Semua Channel'],
-                ['id' => 'whatsapp', 'name' => 'WhatsApp'],
-                ['id' => 'email', 'name' => 'Email'],
-            ]" class="w-40" />
+            <x-mary-select wire:model.live="channelFilter" :options="$this->channelFilterOptions"
+                class="w-40" />
             <div class="flex flex-wrap items-center gap-3 ml-auto">
                 <x-mary-button label="Kirim Semua Menunggu" icon="o-paper-airplane" wire:click="sendAllPending"
                     spinner="sendAllPending"

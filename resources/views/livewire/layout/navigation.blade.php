@@ -12,6 +12,8 @@ new class extends Component
 
     public bool $logoutModal = false;
 
+    public ?int $activeProcurementRequestId = null;
+
     public function getUnreadCountProperty(): int
     {
         $user = auth()->user();
@@ -21,16 +23,18 @@ new class extends Component
         }
 
         if ($user->isSuperAdmin() || $user->isAdmin()) {
-            return Notification::unread()->count();
+            return Notification::inApp()->forInternal()->unread()->count();
         }
 
-        return Notification::unread()->whereIn('event_type', Notification::SCHOOL_EVENTS)->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $user->school_id))->count();
+        return Notification::inApp()->forSchool($user->school_id)->unread()->count();
     }
 
     protected function getListeners(): array
     {
         $user = auth()->user();
-        $channels = [];
+        $channels = [
+            'notifications-updated' => 'refreshNotifications',
+        ];
 
         if ($user?->isSchool() && $user->school_id) {
             $channels["echo-private:procurement-list.school.{$user->school_id},ProcurementUpdated"] = 'refreshNotifications';
@@ -51,11 +55,23 @@ new class extends Component
         /** @var User|null $user */
         $user = auth()->user();
 
-        if ($user?->isSchool() && $user->school_id) {
-            $this->notifications = Notification::with('procurementRequest')
+        if (! $user) {
+            return;
+        }
+
+        if (request()->routeIs('procurement.show')) {
+            $this->activeProcurementRequestId = request()->route('procurementRequest')->getKey();
+        }
+
+        if ($user->isSuperAdmin() || $user->isAdmin()) {
+            $this->notifications = Notification::inApp()->forInternal()
                 ->whereNull('read_at')
-                ->whereHas('procurementRequest', fn ($query) => $query->where('school_id', $user->school_id))
-                ->whereIn('event_type', Notification::SCHOOL_EVENTS)
+                ->latest()
+                ->take(15)
+                ->get();
+        } elseif ($user->isSchool() && $user->school_id) {
+            $this->notifications = Notification::inApp()->forSchool($user->school_id)
+                ->whereNull('read_at')
                 ->latest()
                 ->take(15)
                 ->get();
@@ -66,11 +82,33 @@ new class extends Component
     {
         $user = auth()->user();
 
-        if ($user?->isSchool() && $user->school_id) {
-            $this->notifications = Notification::with('procurementRequest')
+        if (! $user) {
+            return;
+        }
+
+        if ($this->activeProcurementRequestId !== null) {
+            $query = Notification::inApp()
+                ->where('procurement_request_id', $this->activeProcurementRequestId)
+                ->unread();
+
+            if ($user->isSuperAdmin() || $user->isAdmin()) {
+                $query->forInternal();
+            } elseif ($user->isSchool() && $user->school_id) {
+                $query->forSchool($user->school_id);
+            }
+
+            $query->update(['read_at' => now()]);
+        }
+
+        if ($user->isSuperAdmin() || $user->isAdmin()) {
+            $this->notifications = Notification::inApp()->forInternal()
                 ->whereNull('read_at')
-                ->whereHas('procurementRequest', fn ($query) => $query->where('school_id', $user->school_id))
-                ->whereIn('event_type', Notification::SCHOOL_EVENTS)
+                ->latest()
+                ->take(15)
+                ->get();
+        } elseif ($user->isSchool() && $user->school_id) {
+            $this->notifications = Notification::inApp()->forSchool($user->school_id)
+                ->whereNull('read_at')
                 ->latest()
                 ->take(15)
                 ->get();
@@ -81,17 +119,19 @@ new class extends Component
     {
         $user = auth()->user();
 
-        if (! $user?->isSchool() || ! $user->school_id) {
+        if (! $user) {
             return;
         }
 
         $notification = Notification::with('procurementRequest')->findOrFail($notificationId);
 
-        abort_unless(
-            $notification->procurementRequest &&
-            $notification->procurementRequest->school_id === $user->school_id,
-            403
-        );
+        if ($user->isSchool()) {
+            abort_unless(
+                $notification->procurementRequest &&
+                $notification->procurementRequest->school_id === $user->school_id,
+                403
+            );
+        }
 
         if (! $notification->isRead()) {
             $notification->markAsRead();
@@ -110,14 +150,15 @@ new class extends Component
     {
         $user = auth()->user();
 
-        if (! $user?->isSchool() || ! $user->school_id) {
+        if (! $user) {
             return;
         }
 
-        Notification::unread()
-            ->whereIn('event_type', Notification::SCHOOL_EVENTS)
-            ->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $user->school_id))
-            ->update(['read_at' => now()]);
+        if ($user->isSuperAdmin() || $user->isAdmin()) {
+            Notification::inApp()->forInternal()->unread()->update(['read_at' => now()]);
+        } elseif ($user->isSchool() && $user->school_id) {
+            Notification::inApp()->forSchool($user->school_id)->unread()->update(['read_at' => now()]);
+        }
 
         $this->notifications = collect();
     }
@@ -360,46 +401,62 @@ new class extends Component
         </x-slot:brand>
 
         <x-slot:actions>
-            @if ($user?->isSchool())
-                <x-mary-dropdown right>
-                    <x-slot:trigger>
-                        <button class="btn btn-ghost btn-circle relative" title="Notifikasi">
-                            <x-mary-icon name="o-bell-alert" class="w-6 h-6 text-gray-600" />
-                            @if (count($notifications))
-                                <span
-                                    class="badge badge-error badge-xs absolute top-0 right-0 -mt-1 -me-1 text-white font-bold">
-                                    {{ count($notifications) > 9 ? '9+' : count($notifications) }}
-                                </span>
-                            @endif
-                        </button>
-                    </x-slot:trigger>
+            @if ($user?->isSuperAdmin() || $user?->isAdmin())
+                <div class="relative" x-data="{ bellOpen: false }" @click.outside="bellOpen = false" @keydown.escape.window="bellOpen = false" wire:key="internal-bell-dropdown">
+                    <button @click="bellOpen = !bellOpen" class="relative p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition shrink-0" title="Notifikasi" :aria-expanded="bellOpen">
+                        <x-mary-icon name="o-bell-alert" class="w-6 h-6" />
+                        @if ($this->unreadCount > 0)
+                            <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white z-10"></span>
+                            <span class="absolute top-0 right-0 -mt-px -mr-px bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[1.2rem] h-[1.2rem] leading-none flex items-center justify-center z-20">
+                                {{ $this->unreadCount > 99 ? '99+' : $this->unreadCount }}
+                            </span>
+                        @endif
+                    </button>
 
-                    <div class="w-80">
-                        <div class="px-4 py-2.5 font-bold text-sm text-gray-900 border-b border-base-content/10">
-                            Notifikasi Terbaru
+                    <div x-show="bellOpen" x-cloak x-transition class="w-80 sm:w-96 right-0 mt-2 absolute rounded-xl bg-white shadow-lg ring-1 ring-black/5 border border-gray-100 z-50">
+                        <div class="px-4 py-3 flex items-center justify-between border-b border-gray-100">
+                            <div>
+                                <h3 class="text-sm font-semibold text-gray-900">Notifikasi</h3>
+                                @if ($this->unreadCount > 0)
+                                    <p class="text-xs text-gray-500">{{ $this->unreadCount }} Baru</p>
+                                @endif
+                            </div>
+                            @if ($this->unreadCount > 0)
+                                <button wire:click="markAllNotificationsAsRead" @click="bellOpen = false" class="text-xs font-medium text-[#0046FF] hover:underline px-2 py-1">
+                                    Tandai semua dibaca
+                                </button>
+                            @endif
                         </div>
-                        @forelse ($notifications as $notification)
-                            <li>
-                                <div class="flex flex-col items-start gap-1 py-2 px-2">
-                                    <span class="text-sm text-gray-700 leading-snug normal-case">
-                                        {{ \Illuminate\Support\Str::limit($notification->message_content, 80) }}</span>
-                                    <span
-                                        class="text-xs text-gray-400">{{ $notification->created_at->diffForHumans() }}</span>
+
+                        <div class="max-h-80 overflow-y-auto divide-y divide-gray-100">
+                            @forelse ($notifications as $notification)
+                                <button wire:click="openNotification({{ $notification->id }})" @click="bellOpen = false" class="flex items-start gap-3 px-4 py-3 hover:bg-blue-50/60 transition cursor-pointer border-b border-gray-50 last:border-b-0">
+                                    @if ($notification->read_at === null)
+                                        <span class="mt-1 shrink-0 w-2 h-2 rounded-full bg-[#0046FF]"></span>
+                                    @else
+                                        <span class="mt-1 shrink-0 w-2 h-2 rounded-full bg-transparent"></span>
+                                    @endif>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-sm font-semibold text-gray-900 leading-tight">{{ \Illuminate\Support\Str::limit($notification->message_content, 50) }}</p>
+                                        <p class="text-xs text-gray-600 line-clamp-2 mt-0.5">{{ \Illuminate\Support\Str::limit($notification->message_content, 100) }}</p>
+                                        <p class="text-[11px] text-gray-400 mt-1">{{ $notification->created_at->diffForHumans() }}</p>
+                                    </div>
+                                </button>
+                            @empty
+                                <div class="px-4 py-6 text-center">
+                                    <x-mary-icon name="o-bell" class="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                                    <p class="text-sm text-gray-500">Tidak ada notifikasi terbaru</p>
                                 </div>
-                            </li>
-                        @empty
-                            <li>
-                                <div class="text-sm text-gray-400 normal-case py-2 px-2">Belum ada notifikasi.</div>
-                            </li>
-                        @endforelse
-                        <li class="border-t border-base-content/10 mt-1">
-                            <a href="{{ route('notifications.inbox') }}" wire:navigate
-                                class="text-[#0046FF] font-semibold justify-center text-sm">
-                                Lihat Semua
+                            @endforelse
+                        </div>
+
+                        <div class="border-t border-gray-100 px-4 py-3">
+                            <a href="{{ route('notifications.inbox') }}" wire:navigate @click="bellOpen = false" class="block text-center text-sm font-medium text-[#0046FF] hover:underline">
+                                Lihat Semua Notifikasi
                             </a>
-                        </li>
+                        </div>
                     </div>
-                </x-mary-dropdown>
+                </div>
             @endif
 
             <!-- User Profile Dropdown -->

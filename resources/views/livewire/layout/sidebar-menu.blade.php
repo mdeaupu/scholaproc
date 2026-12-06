@@ -3,7 +3,8 @@
 use App\Livewire\Actions\Logout;
 use Livewire\Volt\Component;
 
-new class extends Component {
+new class extends Component
+{
     /**
      * Log the current user out of the application.
      */
@@ -58,8 +59,7 @@ new class extends Component {
 
         <!-- INFORMASI & KOMUNIKASI -->
         @if ($user->isSchool())
-            <x-mary-menu-item title="Notifikasi" icon="o-bell"
-                link="{{ auth()->user()?->isSchool() ? route('notifications.inbox') : route('notifications.index') }}"
+            <x-mary-menu-item title="Notifikasi" icon="o-bell" link="{{ route('notifications.inbox') }}"
                 :active="request()->routeIs('notifications.*')"
                 class="text-gray-900 hover:text-[#0046FF]! hover:bg-base-200! [&.mary-active-menu]:text-[#0046FF]" />
         @endif
@@ -68,14 +68,16 @@ new class extends Component {
             <x-mary-menu-item title="Laporan" icon="o-document-chart-bar" link="{{ route('reports.index') }}"
                 :active="request()->routeIs('reports.*')"
                 class="text-gray-900 hover:text-[#0046FF]! hover:bg-base-200! [&.mary-active-menu]:text-[#0046FF]" />
-            <x-mary-menu-item title="Notifikasi" icon="o-bell"
-                link="{{ auth()->user()?->isSchool() ? route('notifications.inbox') : route('notifications.index') }}"
-                :active="request()->routeIs('notifications.*')"
+            <x-mary-menu-item title="Notifikasi" icon="o-bell" link="{{ route('notifications.inbox') }}"
+                :active="request()->routeIs('notifications.inbox')" exact
+                class="text-gray-900 hover:text-[#0046FF]! hover:bg-base-200! [&.mary-active-menu]:text-[#0046FF]" />
+            <x-mary-menu-item title="Log WhatsApp" icon="o-chat-bubble-left-right"
+                link="{{ route('notifications.whatsapp') }}" :active="request()->routeIs('notifications.whatsapp')"
                 class="text-gray-900 hover:text-[#0046FF]! hover:bg-base-200! [&.mary-active-menu]:text-[#0046FF]" />
         @endif
 
         @if (auth()->user()?->isSuperAdmin())
-            <x-mary-menu-item title="WhatsApp" icon="o-chat-bubble-left-right" route="whatsapp.session"
+            <x-mary-menu-item title="Session WhatsApp" icon="o-chat-bubble-left-right" route="whatsapp.session"
                 :active="request()->routeIs('whatsapp.*')"
                 class="text-gray-900 hover:text-[#0046FF]! hover:bg-base-200! [&.mary-active-menu]:text-[#0046FF]" />
         @endif

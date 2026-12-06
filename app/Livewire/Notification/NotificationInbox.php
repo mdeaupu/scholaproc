@@ -25,7 +25,7 @@ class NotificationInbox extends Component
 
     public function mount(): void
     {
-        abort_unless(auth()->user()->isSchool(), 403);
+        // Dibuka untuk semua role: school, admin, dan superadmin.
     }
 
     public function updatedChannelFilter(): void
@@ -105,16 +105,23 @@ class NotificationInbox extends Component
 
     public function render()
     {
-        $schoolId = auth()->user()->school_id;
+        $user = auth()->user();
+        $schoolId = $user?->school_id;
 
         $sortColumn = in_array($this->sortBy['column'] ?? null, self::SORTABLE_COLUMNS, true)
             ? $this->sortBy['column']
             : 'created_at';
         $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
 
-        $query = Notification::with('procurementRequest')
-            ->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $schoolId))
-            ->whereIn('event_type', Notification::SCHOOL_EVENTS)
+        $query = Notification::with('procurementRequest');
+
+        if ($user?->isSchool() && $schoolId) {
+            $query->forSchool($schoolId);
+        } elseif ($user?->isAdmin() || $user?->isSuperAdmin()) {
+            $query->forInternal();
+        }
+
+        $query->whereIn('event_type', Notification::SCHOOL_EVENTS)
             ->orderBy($sortColumn, $sortDirection);
 
         if ($this->channelFilter !== 'all') {
@@ -134,10 +141,14 @@ class NotificationInbox extends Component
             });
         }
 
-        $unreadCount = Notification::unread()
-            ->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $schoolId))
-            ->whereIn('event_type', Notification::SCHOOL_EVENTS)
-            ->count();
+        $unreadQuery = Notification::unread()->whereIn('event_type', Notification::SCHOOL_EVENTS);
+        if ($user?->isSchool() && $schoolId) {
+            $unreadQuery->forSchool($schoolId);
+        } elseif ($user?->isAdmin() || $user?->isSuperAdmin()) {
+            $unreadQuery->forInternal();
+        }
+
+        $unreadCount = $unreadQuery->count();
 
         return view('livewire.notification.notification-inbox', [
             'notifications' => $notifications,
@@ -154,12 +165,17 @@ class NotificationInbox extends Component
 
     private function authorizeNotification(Notification $notification): void
     {
-        $schoolId = auth()->user()->school_id;
+        $user = auth()->user();
 
-        abort_unless(
-            $notification->procurementRequest &&
-            $notification->procurementRequest->school_id === $schoolId,
-            403
-        );
+        // Sekolah hanya boleh mengakses notifikasi milik sekolahnya.
+        if ($user?->isSchool()) {
+            abort_unless(
+                $notification->procurementRequest &&
+                $notification->procurementRequest->school_id === $user->school_id,
+                403
+            );
+        }
+
+        // Admin & Superadmin: shared read status, dapat mengakses semua notifikasi internal.
     }
 }

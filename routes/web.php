@@ -17,16 +17,18 @@ use App\Livewire\Master\TaxRuleIndex;
 use App\Livewire\Notification\NotificationInbox;
 use App\Livewire\Notification\NotificationManager;
 use App\Livewire\Procurement\ProcurementRequestDetail;
-use App\Livewire\Report\ReportViewer;
-use App\Livewire\WhatsApp\SessionManager as WhatsAppSessionManager;
 use App\Livewire\Procurement\ProcurementRequestForm;
 use App\Livewire\Procurement\ProcurementRequestList;
+use App\Livewire\Report\ReportViewer;
 use App\Livewire\School\SchoolForm;
 use App\Livewire\School\SchoolIndex;
 use App\Livewire\Subsidiary\SubsidiaryForm;
 use App\Livewire\Subsidiary\SubsidiaryIndex;
 use App\Livewire\Subsidiary\SubsidiaryLegalDocumentForm;
+use App\Livewire\WhatsApp\SessionManager as WhatsAppSessionManager;
 use App\Models\User;
+use App\Services\WhatsAppService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -102,12 +104,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/download/{document:download_token}', [DocumentController::class, 'download'])->name('download');
     });
 
-    Route::middleware('role:superadmin|admin')->prefix('notifications')->name('notifications.')->group(function () {
-        Route::get('/', NotificationManager::class)->name('index');
-    });
+    Route::middleware('auth')->prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', NotificationInbox::class)->name('inbox');
 
-    Route::middleware('role:school')->prefix('notifications')->name('notifications.')->group(function () {
-        Route::get('/inbox', NotificationInbox::class)->name('inbox');
+        Route::middleware('role:superadmin|admin')->group(function () {
+            Route::get('/whatsapp', NotificationManager::class)->name('whatsapp');
+        });
     });
 
     Route::prefix('reports')->name('reports.')->group(function () {
@@ -119,13 +121,13 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:superadmin')->prefix('whatsapp')->name('whatsapp.')->group(function () {
         Route::get('/session', WhatsAppSessionManager::class)->name('session');
-        Route::post('/test-send', function (\Illuminate\Http\Request $request) {
+        Route::post('/test-send', function (Request $request) {
             $request->validate([
                 'phone' => 'required|string',
                 'message' => 'required|string',
             ]);
 
-            $wa = app(\App\Services\WhatsAppService::class);
+            $wa = app(WhatsAppService::class);
             $result = $wa->send($request->phone, $request->message);
 
             return response()->json($result);

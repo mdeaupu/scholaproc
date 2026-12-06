@@ -82,29 +82,54 @@ class NotificationManager extends Component
     public function sendAllPending(): void
     {
         $pending = Notification::where('status', Notification::STATUS_PENDING)
-            ->whereIn('channel', [Notification::CHANNEL_WHATSAPP, Notification::CHANNEL_EMAIL])
+            ->where('channel', Notification::CHANNEL_WHATSAPP)
             ->get();
 
         foreach ($pending as $notification) {
             $notification->retry();
         }
 
-        $this->success('Proses kirim ulang semua notifikasi menunggu selesai.');
+        $this->success('Proses kirim ulang semua WhatsApp menunggu selesai.');
     }
 
     public function resend(int $notificationId): void
     {
         $notification = Notification::findOrFail($notificationId);
 
+        if ($notification->channel !== Notification::CHANNEL_WHATSAPP) {
+            $this->error('Hanya notifikasi WhatsApp yang dapat dikirim ulang dari halaman ini.');
+
+            return;
+        }
+
         if ($notification->status === Notification::STATUS_SENT) {
-            $this->error('Notifikasi sudah terkirim. Tidak perlu dikirim ulang.');
+            $this->error('Notifikasi WhatsApp sudah terkirim. Tidak perlu dikirim ulang.');
 
             return;
         }
 
         $notification->retry();
 
-        $this->success('Notifikasi berhasil dikirim ulang.');
+        $this->success('Notifikasi WhatsApp berhasil dikirim ulang.');
+    }
+
+    private function emailNotificationsEnabled(): bool
+    {
+        return (bool) config('mail.email_notifications_enabled', false);
+    }
+
+    public function getChannelFilterOptionsProperty(): array
+    {
+        $options = [
+            ['id' => 'all', 'name' => 'Semua Channel'],
+            ['id' => 'whatsapp', 'name' => 'WhatsApp'],
+        ];
+
+        if ($this->emailNotificationsEnabled()) {
+            $options[] = ['id' => 'email', 'name' => 'Email'];
+        }
+
+        return $options;
     }
 
     public function openDeleteModal(int $notificationId): void
@@ -148,7 +173,7 @@ class NotificationManager extends Component
         $this->detailNotification = Notification::with('procurementRequest.school', 'triggeredBy')
             ->findOrFail($notificationId);
 
-        if (!$this->detailNotification->isRead()) {
+        if (! $this->detailNotification->isRead()) {
             $this->detailNotification->markAsRead();
         }
 
@@ -157,7 +182,7 @@ class NotificationManager extends Component
 
     public function sortBy(string $column): void
     {
-        if (!in_array($column, self::SORTABLE_COLUMNS, true)) {
+        if (! in_array($column, self::SORTABLE_COLUMNS, true)) {
             return;
         }
 
@@ -180,12 +205,16 @@ class NotificationManager extends Component
         $query = Notification::with('procurementRequest.school')
             ->orderBy($sortColumn, $sortDirection);
 
-        if ($this->statusFilter !== 'all') {
-            $query->where('status', $this->statusFilter);
+        if ($this->emailNotificationsEnabled()) {
+            if ($this->channelFilter !== 'all') {
+                $query->where('channel', $this->channelFilter);
+            }
+        } else {
+            $query->where('channel', Notification::CHANNEL_WHATSAPP);
         }
 
-        if ($this->channelFilter !== 'all') {
-            $query->where('channel', $this->channelFilter);
+        if ($this->statusFilter !== 'all') {
+            $query->where('status', $this->statusFilter);
         }
 
         if ($this->search) {
@@ -204,11 +233,13 @@ class NotificationManager extends Component
             });
         }
 
+        $baseStats = Notification::where('channel', Notification::CHANNEL_WHATSAPP);
+
         $stats = [
-            'total' => Notification::count(),
-            'pending' => Notification::pending()->count(),
-            'sent' => Notification::sent()->count(),
-            'failed' => Notification::failed()->count(),
+            'total' => $baseStats->count(),
+            'pending' => $baseStats->pending()->count(),
+            'sent' => $baseStats->sent()->count(),
+            'failed' => $baseStats->failed()->count(),
         ];
 
         return view('livewire.notification.notification-manager', [

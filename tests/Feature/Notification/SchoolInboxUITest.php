@@ -18,14 +18,16 @@ test('school notification inbox renders with clean card and pill UI', function (
     Notification::withoutEvents(fn () => Notification::factory()->create([
         'procurement_request_id' => $pr->id,
         'event_type' => 'verified',
-        'channel' => 'whatsapp',
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_SCHOOL,
         'status' => 'sent',
         'read_at' => null,
     ]));
     Notification::withoutEvents(fn () => Notification::factory()->create([
         'procurement_request_id' => $pr->id,
         'event_type' => 'verified',
-        'channel' => 'email',
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_SCHOOL,
         'status' => 'failed',
         'read_at' => now(),
     ]));
@@ -51,7 +53,8 @@ test('school inbox filter and search work after UI update', function () {
     Notification::withoutEvents(fn () => Notification::factory()->create([
         'procurement_request_id' => $pr->id,
         'event_type' => 'verified',
-        'channel' => 'whatsapp',
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_SCHOOL,
         'status' => 'sent',
         'message_content' => 'Unique searchable content',
     ]));
@@ -75,6 +78,8 @@ test('toggleRead action works from school inbox dropdown', function () {
     $notification = Notification::withoutEvents(fn () => Notification::factory()->create([
         'procurement_request_id' => $pr->id,
         'event_type' => 'verified',
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_SCHOOL,
         'status' => 'sent',
         'read_at' => null,
     ]));

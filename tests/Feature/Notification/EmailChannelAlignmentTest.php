@@ -11,6 +11,10 @@ use App\Services\NotificationService;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
+beforeEach(function () {
+    config(['mail.email_notifications_enabled' => true]);
+});
+
 function makeSchoolWithEmail(?string $email = 'sekolah@test.com', ?string $accountEmail = null): School
 {
     $school = School::factory()->create(['email' => $email]);

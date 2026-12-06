@@ -31,6 +31,8 @@ function createNavSchoolNotification(User $school, string $event = 'verified', a
     return Notification::withoutEvents(fn () => Notification::factory()->create(array_merge([
         'procurement_request_id' => $pr->id,
         'event_type' => $event,
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_SCHOOL,
     ], $overrides)));
 }
 
@@ -177,6 +179,85 @@ test('badge shows actual unread count beyond 15 item limit, dropdown list capped
     $component->call('refreshNotifications');
 
     $component->assertSee('16 Baru');
+});
+
+function createNavInternalNotification(User $user, string $event = 'submitted', array $overrides = []): Notification
+{
+    $pr = ProcurementRequest::factory()->create([
+        'school_id' => $user->school_id ?? School::factory()->create()->id,
+    ]);
+
+    return Notification::withoutEvents(fn () => Notification::factory()->create(array_merge([
+        'procurement_request_id' => $pr->id,
+        'event_type' => $event,
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_INTERNAL,
+    ], $overrides)));
+}
+
+test('internal navigation bell badge and item render for admin', function () {
+    $user = User::factory()->admin()->create();
+    actingAs($user);
+
+    $unread = createNavInternalNotification($user, 'submitted', ['read_at' => null]);
+    $read = createNavInternalNotification($user, 'receipt_recorded', ['read_at' => now()]);
+
+    $component = Volt::test('layout.navigation');
+
+    $component->assertSee(Str::limit($unread->message_content, 50));
+    $component->assertDontSee(Str::limit($read->message_content, 50));
+    $component->assertSee('1 Baru');
+});
+
+test('internal navigation bell badge and item render for superadmin', function () {
+    $user = User::factory()->superAdmin()->create();
+    actingAs($user);
+
+    $unread = createNavInternalNotification($user, 'submitted', ['read_at' => null]);
+
+    $component = Volt::test('layout.navigation');
+
+    $component->assertSee(Str::limit($unread->message_content, 50));
+    $component->assertSee('1 Baru');
+});
+
+test('internal navigation bell shows empty state when zero unread notifications', function () {
+    $user = User::factory()->admin()->create();
+    actingAs($user);
+
+    $component = Volt::test('layout.navigation');
+
+    $component->assertSee('Tidak ada notifikasi terbaru');
+    $component->assertSee('Lihat Semua Notifikasi');
+    $component->assertDontSee('Tandai semua dibaca');
+});
+
+test('internal openNotification marks notification as read and redirects to procurement detail', function () {
+    $user = User::factory()->admin()->create();
+    actingAs($user);
+
+    $notification = createNavInternalNotification($user, 'submitted', ['read_at' => null]);
+    $prId = $notification->procurement_request_id;
+
+    $component = Volt::test('layout.navigation');
+    $component->call('openNotification', $notification->id);
+
+    $component->assertRedirect(route('procurement.show', ['procurementRequest' => $prId]));
+    expect($notification->fresh()->read_at)->not->toBeNull();
+});
+
+test('internal markAllNotificationsAsRead marks all unread notifications as read', function () {
+    $user = User::factory()->superAdmin()->create();
+    actingAs($user);
+
+    createNavInternalNotification($user, 'submitted', ['read_at' => null]);
+    createNavInternalNotification($user, 'receipt_recorded', ['read_at' => null]);
+
+    $component = Volt::test('layout.navigation');
+    $component->call('markAllNotificationsAsRead');
+
+    $component->assertDontSee('Tandai semua dibaca');
+    expect(Notification::inApp()->forInternal()->unread()->count())->toBe(0);
 });
 
 test('refreshNotifications via Reverb event updates unread badge and list for school', function () {

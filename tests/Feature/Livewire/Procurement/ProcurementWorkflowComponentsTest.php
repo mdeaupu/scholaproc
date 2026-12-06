@@ -835,3 +835,112 @@ test('school from another transaction cannot issue purchase order', function () 
         ->mount($request))
         ->toThrow(HttpException::class);
 });
+
+test('detail opens on pengiriman tab for received, invoiced, and payment_pending without ?tab=', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+    $this->actingAs($user);
+
+    foreach ([
+        ProcurementRequest::STATUS_RECEIVED,
+        ProcurementRequest::STATUS_INVOICED,
+        ProcurementRequest::STATUS_PAYMENT_PENDING,
+    ] as $status) {
+        $request = ProcurementRequest::factory()->create([
+            'school_id' => $school->id,
+            'status' => $status,
+        ]);
+        ProcurementRequestItem::factory()->create(['procurement_request_id' => $request->id]);
+
+        Livewire::test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
+            ->assertSet('activeTab', 'pengiriman');
+
+        $request->delete();
+    }
+});
+
+test('detail opens on dokumen tab for completed without ?tab=', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+    $this->actingAs($user);
+
+    $request = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'status' => ProcurementRequest::STATUS_COMPLETED,
+    ]);
+    ProcurementRequestItem::factory()->create(['procurement_request_id' => $request->id]);
+
+    Livewire::test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
+        ->assertSet('activeTab', 'dokumen');
+});
+
+test('detail keeps pengiriman tab for price_agreed, processing, partially_received, and disputed without ?tab=', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+    $this->actingAs($user);
+
+    foreach ([
+        ProcurementRequest::STATUS_PRICE_AGREED,
+        ProcurementRequest::STATUS_PROCESSING,
+        ProcurementRequest::STATUS_PARTIALLY_RECEIVED,
+        ProcurementRequest::STATUS_DISPUTED,
+    ] as $status) {
+        $request = ProcurementRequest::factory()->create([
+            'school_id' => $school->id,
+            'status' => $status,
+        ]);
+        ProcurementRequestItem::factory()->create(['procurement_request_id' => $request->id]);
+
+        Livewire::test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
+            ->assertSet('activeTab', 'pengiriman');
+
+        $request->delete();
+    }
+});
+
+test('school sees waiting indicator on pengiriman tab for received, invoiced, and payment_pending', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+    $this->actingAs($user);
+
+    foreach ([
+        ProcurementRequest::STATUS_RECEIVED,
+        ProcurementRequest::STATUS_INVOICED,
+        ProcurementRequest::STATUS_PAYMENT_PENDING,
+    ] as $status) {
+        $request = ProcurementRequest::factory()->create([
+            'school_id' => $school->id,
+            'status' => $status,
+        ]);
+        ProcurementRequestItem::factory()->create(['procurement_request_id' => $request->id]);
+
+        Livewire::test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
+            ->assertSet('activeTab', 'pengiriman')
+            ->assertSee('Sedang menunggu pihak terkait');
+
+        $request->delete();
+    }
+});
+
+test('school sees no tab indicator on rejected or cancelled status', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+    $this->actingAs($user);
+
+    foreach ([
+        ProcurementRequest::STATUS_REJECTED,
+        ProcurementRequest::STATUS_CANCELLED,
+    ] as $status) {
+        $request = ProcurementRequest::factory()->create([
+            'school_id' => $school->id,
+            'status' => $status,
+        ]);
+        ProcurementRequestItem::factory()->create(['procurement_request_id' => $request->id]);
+
+        Livewire::test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
+            ->assertDontSee('Sedang menunggu pihak terkait')
+            ->assertDontSee('Giliran Anda bertindak di tab ini');
+
+        $request->delete();
+    }
+});

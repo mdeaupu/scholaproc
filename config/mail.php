@@ -32,6 +32,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Email Notifications Enabled
+    |--------------------------------------------------------------------------
+    |
+    | Ketika false, NotificationService tidak membuat record channel email
+    | dan tidak memanggil createFailedEmailNotification(). Set true untuk
+    | mengaktifkan kembali pengiriman email.
+    |
+    */
+
+    'email_notifications_enabled' => env('EMAIL_NOTIFICATIONS_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Mailer Configurations
     |--------------------------------------------------------------------------
     |

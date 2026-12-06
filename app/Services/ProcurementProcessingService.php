@@ -574,6 +574,15 @@ class ProcurementProcessingService
             ]);
             activity()->performedOn($request)->causedBy($actor)->withProperties(['invoice_id' => $invoice->id])->log('Invoice diproses');
 
+            try {
+                app(NotificationService::class)->notify($request, 'invoiced', [], $actor);
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim notifikasi invoice diproses', [
+                    'request_id' => $request->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
             return $invoice;
         });
     }

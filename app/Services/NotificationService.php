@@ -9,18 +9,25 @@ use App\Models\User;
 
 class NotificationService
 {
-    private string $adminCvPhone;
-
     private string $adminCvEmail;
 
     public function __construct()
     {
-        $this->adminCvPhone = config('waha.admin_cv_phone', '');
         $this->adminCvEmail = config('waha.admin_cv_email', '');
     }
 
     /**
-     * Kirim notifikasi WhatsApp dan Email terkait suatu procurement event.
+     * Event WhatsApp real-time yang diizinkan (anti-batasan spam WAHA).
+     * Hanya dua event krusial di lapangan yang memicu WA instan;
+     * event lainnya tetap membuat record in_app tanpa WA langsung.
+     */
+    public const WHATSAPP_REALTIME_EVENTS = ['delivery_recorded', 'completed'];
+
+    /**
+     * Kirim notifikasi terkait suatu procurement event melalui tiga jalur:
+     * 1. in_app (selalu dibuat untuk semua role, tidak tergantung WA/Email)
+     * 2. WhatsApp (hanya sekolah yang memiliki nomor telepon, hanya 2 event real-time)
+     * 3. Email (dinonaktifkan default via config('mail.email_notifications_enabled'))
      */
     public function notify(ProcurementRequest $request, string $event, array $context = [], ?User $triggeredBy = null): void
     {
@@ -30,41 +37,88 @@ class NotificationService
             return;
         }
 
-        $recipientPhone = $this->resolveRecipientPhone($request, $event, $context, $triggeredBy);
-        $recipientEmail = $this->resolveRecipientEmail($request, $event, $context, $triggeredBy);
+        // Jalur 1: in_app untuk semua role (selalu dibuat)
+        $audience = $this->resolveAudience($request, $event, $context, $triggeredBy);
+        $this->createInAppNotification($request, $event, $audience, $message, $triggeredBy, $context);
 
-        if ($recipientPhone) {
-            $this->createNotification($request, $event, Notification::CHANNEL_WHATSAPP, $recipientPhone, $message, $triggeredBy, $context);
+        // Jalur 2: WhatsApp hanya untuk sekolah, nomor tersedia, dan event real-time yang diizinkan
+        if ($audience === Notification::AUDIENCE_SCHOOL
+            && in_array($event, self::WHATSAPP_REALTIME_EVENTS, true)) {
+            $phone = $request->school->phone_number ?? null;
+            if ($phone) {
+                $this->createNotification($request, $event, Notification::CHANNEL_WHATSAPP, $phone, $message, $triggeredBy, $context);
+            }
         }
 
-        if ($recipientEmail) {
-            $this->createNotification($request, $event, Notification::CHANNEL_EMAIL, $recipientEmail, $message, $triggeredBy, $context);
-        } elseif ($this->isSchoolEvent($event)) {
-            // PRD M12: event sekolah tanpa email valid tetap dicatat sebagai gagal
-            // agar riwayat in-app tersedia tanpa memicu pengiriman email.
-            $this->createFailedEmailNotification($request, $event, $message, $triggeredBy, $context);
+        // Jalur 3: Email dinonaktifkan sementara (flag default false)
+        if (config('mail.email_notifications_enabled', false)) {
+            $email = $this->resolveRecipientEmail($request, $event, $context, $triggeredBy);
+            if ($email) {
+                $this->createNotification($request, $event, Notification::CHANNEL_EMAIL, $email, $message, $triggeredBy, $context);
+            } elseif ($this->isSchoolEvent($event)) {
+                $this->createFailedEmailNotification($request, $event, $message, $triggeredBy, $context);
+            }
         }
     }
 
     /**
-     * Event yang menargetkan sekolah (bukan admin pusat).
+     * Tentukan audiens notifikasi berdasarkan event.
      */
-    private function isSchoolEvent(string $event): bool
+    private function resolveAudience(ProcurementRequest $request, string $event, array $context = [], ?User $triggeredBy = null): string
     {
-        return ! in_array($event, ['submitted', 'receipt_recorded'], true);
+        // Pembatalan: notifikasikan pihak yang berlawanan dengan pembatal.
+        if ($event === 'cancelled') {
+            return ($triggeredBy?->isSchool() ?? false)
+                ? Notification::AUDIENCE_INTERNAL
+                : Notification::AUDIENCE_SCHOOL;
+        }
+
+        // Event internal (Admin & Superadmin): submitted, receipt_recorded
+        $adminEvents = ['submitted', 'receipt_recorded'];
+        if (in_array($event, $adminEvents, true)) {
+            return Notification::AUDIENCE_INTERNAL;
+        }
+
+        // Event negosiasi - arah bergantung pada siapa yang menawar/memutuskan
+        if (in_array($event, ['negotiation_offer', 'negotiation_accepted', 'negotiation_rejected'], true)) {
+            if ($event === 'negotiation_offer') {
+                $offeredBy = $context['offered_by'] ?? ($context['negotiation']?->offered_by ?? null);
+                if ($offeredBy === ProcurementNegotiation::OFFERED_BY_SCHOOL) {
+                    return Notification::AUDIENCE_INTERNAL;
+                }
+
+                return Notification::AUDIENCE_SCHOOL;
+            }
+
+            $decidedBy = $context['decided_by'] ?? null;
+            if ($decidedBy === 'school') {
+                return Notification::AUDIENCE_INTERNAL;
+            }
+
+            return Notification::AUDIENCE_SCHOOL;
+        }
+
+        // Dokumen Surat Pesanan diterbitkan Sekolah → notifikasikan internal (Admin & Superadmin)
+        if ($event === 'document_generated' && ($context['document_type'] ?? null) === 'purchase_order') {
+            return Notification::AUDIENCE_INTERNAL;
+        }
+
+        // Semua event lain ditujukan ke sekolah
+        return Notification::AUDIENCE_SCHOOL;
     }
 
     /**
-     * Catat notifikasi email gagal tanpa dispatch (PRD M12 isolation).
+     * Catat notifikasi in_app (terkirim langsung melalui observer).
      */
-    private function createFailedEmailNotification(
+    private function createInAppNotification(
         ProcurementRequest $request,
         string $event,
+        string $audience,
         string $message,
         ?User $triggeredBy = null,
         array $context = []
     ): ?Notification {
-        if ($this->isDuplicate($request, $event, Notification::CHANNEL_EMAIL, $context)) {
+        if ($this->isDuplicate($request, $event, Notification::CHANNEL_IN_APP, $context)) {
             return null;
         }
 
@@ -72,11 +126,11 @@ class NotificationService
             'procurement_request_id' => $request->id,
             'event_type' => $event,
             'triggered_by' => $triggeredBy?->id,
-            'channel' => Notification::CHANNEL_EMAIL,
-            'recipient' => '-',
+            'channel' => Notification::CHANNEL_IN_APP,
+            'recipient' => $audience,
             'message_content' => $message,
-            'status' => Notification::STATUS_FAILED,
-            'error_message' => 'Email penerima tidak tersedia atau tidak valid',
+            'status' => Notification::STATUS_SENT,
+            'sent_at' => now(),
             'meta' => array_filter([
                 'item_id' => $context['item']?->id ?? null,
                 'negotiation_id' => $context['negotiation']?->id ?? null,
@@ -189,6 +243,7 @@ class NotificationService
                 $context['reason'] ?? ''
             ),
             'supplier_assigned' => NotificationContentBuilder::buildSupplierAssigned($request),
+            'negotiation_started' => NotificationContentBuilder::buildNegotiationStarted($request),
             'negotiation_offer' => NotificationContentBuilder::buildNegotiationOffer(
                 $request,
                 $context['item'],
@@ -227,55 +282,10 @@ class NotificationService
             'receipt_recorded' => NotificationContentBuilder::buildReceiptRecorded($request, $context),
             'receipt_issue_resolved' => NotificationContentBuilder::buildReceiptIssueResolved($request, $context),
             'price_agreed' => NotificationContentBuilder::buildPriceAgreed($request),
+            'invoiced' => NotificationContentBuilder::buildInvoiced($request),
             'cancelled' => NotificationContentBuilder::buildCancelled($request, $context['reason'] ?? '', $triggeredBy),
             default => null,
         };
-    }
-
-    /**
-     * Tentukan recipient phone berdasarkan event.
-     * - Admin CV menerima: submitted, receipt_recorded, negotiation_offer (from school), negotiation_accepted/rejected (decided by school)
-     * - School menerima: verified, rejected, supplier_assigned, negotiation_offer (from admin), negotiation_accepted/rejected (decided by admin), items_prepared, completed, receipt_verified, processing_started, delivery_recorded, receipt_issue_resolved, price_agreed
-     */
-    private function resolveRecipientPhone(ProcurementRequest $request, string $event, array $context = [], ?User $triggeredBy = null): ?string
-    {
-        // Pembatalan: notifikasikan pihak yang berlawanan dengan pembatal.
-        if ($event === 'cancelled') {
-            return ($triggeredBy?->isSchool() ?? false)
-                ? ($this->adminCvPhone ?: null)
-                : ($request->school->phone_number ?? null);
-        }
-
-        // Admin events: submitted, receipt_recorded
-        $adminEvents = [
-            'submitted',
-            'receipt_recorded',
-        ];
-
-        // Check negotiation events - direction depends on who offered/decided
-        if (in_array($event, ['negotiation_offer', 'negotiation_accepted', 'negotiation_rejected'], true)) {
-            if ($event === 'negotiation_offer') {
-                $offeredBy = $context['offered_by'] ?? ($context['negotiation']?->offered_by ?? null);
-                if ($offeredBy === ProcurementNegotiation::OFFERED_BY_SCHOOL) {
-                    return $this->adminCvPhone ?: null;
-                }
-                // Admin -> School falls through to school phone
-            } else {
-                // negotiation_accepted/rejected - check who decided
-                $decidedBy = $context['decided_by'] ?? null;
-                if ($decidedBy === 'school') {
-                    return $this->adminCvPhone ?: null;
-                }
-                // Admin decided -> School falls through
-            }
-        }
-
-        if (in_array($event, $adminEvents, true)) {
-            return $this->adminCvPhone ?: null;
-        }
-
-        // All other events go to school
-        return $request->school->phone_number ?? null;
     }
 
     /**
@@ -329,5 +339,49 @@ class NotificationService
         }
 
         return $request->school?->account?->email ?? null;
+    }
+
+    /**
+     * Event yang menargetkan sekolah (bukan admin pusat).
+     */
+    private function isSchoolEvent(string $event): bool
+    {
+        return ! in_array($event, ['submitted', 'receipt_recorded'], true);
+    }
+
+    /**
+     * Catat notifikasi email gagal tanpa dispatch (PRD M12 isolation).
+     */
+    private function createFailedEmailNotification(
+        ProcurementRequest $request,
+        string $event,
+        string $message,
+        ?User $triggeredBy = null,
+        array $context = []
+    ): ?Notification {
+        if ($this->isDuplicate($request, $event, Notification::CHANNEL_EMAIL, $context)) {
+            return null;
+        }
+
+        return Notification::create([
+            'procurement_request_id' => $request->id,
+            'event_type' => $event,
+            'triggered_by' => $triggeredBy?->id,
+            'channel' => Notification::CHANNEL_EMAIL,
+            'recipient' => '-',
+            'message_content' => $message,
+            'status' => Notification::STATUS_FAILED,
+            'error_message' => 'Email penerima tidak tersedia atau tidak valid',
+            'meta' => array_filter([
+                'item_id' => $context['item']?->id ?? null,
+                'negotiation_id' => $context['negotiation']?->id ?? null,
+                'receipt_id' => $context['receipt_id'] ?? null,
+                'delivery_id' => $context['delivery_id'] ?? null,
+                'document_type' => $context['document_type'] ?? null,
+                'document_id' => $context['document_id'] ?? null,
+                'offered_by' => $context['offered_by'] ?? null,
+                'decided_by' => $context['decided_by'] ?? null,
+            ]),
+        ]);
     }
 }

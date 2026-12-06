@@ -17,6 +17,12 @@ class Notification extends Model
 
     public const CHANNEL_EMAIL = 'email';
 
+    public const CHANNEL_IN_APP = 'in_app';
+
+    public const AUDIENCE_SCHOOL = 'school';
+
+    public const AUDIENCE_INTERNAL = 'internal';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_SENT = 'sent';
@@ -55,6 +61,7 @@ class Notification extends Model
         'error_message',
         'sent_at',
         'read_at',
+        'reminded_at',
         'meta',
     ];
 
@@ -63,6 +70,7 @@ class Notification extends Model
         return [
             'sent_at' => 'datetime',
             'read_at' => 'datetime',
+            'reminded_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'meta' => 'array',
@@ -113,6 +121,26 @@ class Notification extends Model
         return $query->where('event_type', $eventType);
     }
 
+    public function scopeInApp(Builder $query): Builder
+    {
+        return $query->where('channel', self::CHANNEL_IN_APP);
+    }
+
+    public function scopeForSchool(Builder $query, int $schoolId): Builder
+    {
+        return $query->inApp()
+            ->where('recipient', self::AUDIENCE_SCHOOL)
+            ->whereHas('procurementRequest', function (Builder $q) use ($schoolId): void {
+                $q->where('school_id', $schoolId);
+            });
+    }
+
+    public function scopeForInternal(Builder $query): Builder
+    {
+        return $query->inApp()
+            ->where('recipient', self::AUDIENCE_INTERNAL);
+    }
+
     public function scopeUnread(Builder $query): Builder
     {
         return $query->whereNull('read_at');
@@ -148,6 +176,11 @@ class Notification extends Model
             return;
         }
 
+        // in_app tidak perlu retry job (siaran langsung melalui observer).
+        if ($this->channel === self::CHANNEL_IN_APP) {
+            return;
+        }
+
         $this->update([
             'status' => self::STATUS_PENDING,
             'error_message' => null,
@@ -155,6 +188,10 @@ class Notification extends Model
 
         // Re-dispatch the job
         if ($this->channel === self::CHANNEL_WHATSAPP) {
+            if (! config('services.waha.enabled', true)) {
+                return;
+            }
+
             if (config('waha.sync', true)) {
                 try {
                     SendWhatsAppNotification::dispatchSync($this);
@@ -165,6 +202,10 @@ class Notification extends Model
                 SendWhatsAppNotification::dispatch($this)->onQueue('default');
             }
         } elseif ($this->channel === self::CHANNEL_EMAIL) {
+            if (! config('mail.email_notifications_enabled', false)) {
+                return;
+            }
+
             if (! filter_var($this->recipient, FILTER_VALIDATE_EMAIL)) {
                 $this->markFailed('Email penerima tidak tersedia atau tidak valid');
 

@@ -70,6 +70,17 @@ class NotificationContentBuilder
             .'Negosiasi harga dapat dimulai.';
     }
 
+    public static function buildNegotiationStarted(ProcurementRequest $request): string
+    {
+        $schoolName = $request->school->name ?? 'Sekolah';
+        $subsidiaryName = $request->subsidiary?->name ?? 'Anak Perusahaan';
+
+        return "Negosiasi harga telah dimulai.\n\n"
+            ."Sekolah: {$schoolName}\n"
+            ."Anak Perusahaan: {$subsidiaryName}\n\n"
+            .'Tawaran harga dapat diajukan oleh pihak yang berwenang.';
+    }
+
     public static function buildNegotiationOffer(
         ProcurementRequest $request,
         ProcurementRequestItem $item,
@@ -151,14 +162,64 @@ class NotificationContentBuilder
     public static function buildCompleted(ProcurementRequest $request): string
     {
         $schoolName = $request->school->name ?? 'Sekolah';
-        $subsidiaryName = $request->subsidiary?->name ?? 'Anak Perusahaan';
+        $reference = '#'.$request->id;
+        $poNumber = $request->documents()
+            ->where('document_type', 'purchase_order')
+            ->whereNotNull('issued_at')
+            ->latest('version')
+            ->first()?->document_number ?? '-';
+        $categoryName = $request->packageCategory->name ?? '-';
         $grandTotal = $request->grand_total ? number_format($request->grand_total, 0, ',', '.') : '-';
+        $link = route('procurement.show', ['procurementRequest' => $request->id]);
 
-        return "Pengadaan telah SELESAI.\n\n"
+        return "PENGADUAN SELESAI - {$reference}\n\n"
             ."Sekolah: {$schoolName}\n"
-            ."Anak Perusahaan: {$subsidiaryName}\n"
-            ."Total transaksi: Rp {$grandTotal}\n\n"
-            .'Dokumen pengadaan sudah tersedia untuk diunduh.';
+            ."Kode Pengadaan: {$poNumber}\n"
+            ."Keperluan: {$categoryName}\n"
+            ."Total Transaksi: Rp {$grandTotal}\n\n"
+            ."Pengiriman, verifikasi penerimaan, dan administrasi telah selesai seluruhnya.\n"
+            ."Anda dapat mengunduh arsip dokumen pengadaan melalui sistem jika diperlukan.\n"
+            ."Detail: {$link}";
+    }
+
+    public static function buildSchoolReminderDigest(array $notifications): string
+    {
+        if (empty($notifications)) {
+            return 'Tidak ada pengingat pengadaan untuk hari ini.';
+        }
+
+        $lines = ['PENGINGAT PENGADUAN', '', 'Berikut daftar pengadaan yang belum ditindaklanjuti lebih dari 24 jam:', ''];
+
+        foreach ($notifications as $i => $n) {
+            $pr = $n['procurementRequest'];
+            $reference = '#'.$pr->id;
+            $poNumber = $pr->documents()
+                ->where('document_type', 'purchase_order')
+                ->whereNotNull('issued_at')
+                ->latest('version')
+                ->first()?->document_number ?? '-';
+            $categoryName = $pr->packageCategory->name ?? '-';
+            $hours = $n['hours_overdue'] ?? 0;
+
+            $actionLabel = match ($n['event_type']) {
+                'needs_revision' => 'Menunggu revisi pengajuan dari sekolah',
+                'negotiation_started' => 'Negosiasi harga dimulai — tawaran menunggu tanggapan',
+                'negotiation_offer' => 'Tawaran harga menunggu persetujuan atau penawaran balik',
+                'price_agreed' => 'Harga disepakati — silakan terbitkan Surat Pesanan (PO)',
+                'delivery_recorded' => 'Barang sudah dikirim — mohon konfirmasi penerimaan',
+                default => 'Menunggu tindak lanjut sekolah',
+            };
+
+            $lines[] = "{$i}. {$reference} — {$categoryName}";
+            $lines[] = "   Kode: {$poNumber} | Tertunda: {$hours} jam";
+            $lines[] = "   Tindakan: {$actionLabel}";
+            $lines[] = '   '.route('procurement.show', ['procurementRequest' => $pr->id]);
+            $lines[] = '';
+        }
+
+        $lines[] = 'Segera lanjutkan melalui sistem pengadaan.';
+
+        return implode("\n", $lines);
     }
 
     public static function buildDocumentGenerated(ProcurementRequest $request): string
@@ -230,14 +291,33 @@ class NotificationContentBuilder
     public static function buildDeliveryRecorded(ProcurementRequest $request, array $context): string
     {
         $schoolName = $request->school->name ?? 'Sekolah';
+        $reference = '#'.$request->id;
+        $poNumber = $request->documents()
+            ->where('document_type', 'purchase_order')
+            ->whereNotNull('issued_at')
+            ->latest('version')
+            ->first()?->document_number ?? '-';
+        $categoryName = $request->packageCategory->name ?? '-';
         $deliveredAt = $context['delivered_at'] ?? '-';
         $deliveryId = $context['delivery_id'] ?? '-';
+        $link = route('procurement.show', ['procurementRequest' => $request->id]);
 
-        return "Pengiriman barang telah dicatat.\n\n"
+        $items = $request->items()->get();
+        $itemLines = [];
+        foreach ($items as $item) {
+            $itemLines[] = "- {$item->item_name}: {$item->quantity}";
+        }
+        $itemList = $itemLines ? "\n".implode("\n", $itemLines)."\n" : '';
+
+        return "PENGIRIMAN BARANG - {$reference}\n\n"
             ."Sekolah: {$schoolName}\n"
+            ."Kode Pengadaan: {$poNumber}\n"
+            ."Keperluan: {$categoryName}\n"
+            .$itemList
             ."Tanggal Kirim: {$deliveredAt}\n"
-            ."Referensi: {$deliveryId}\n\n"
-            .'Silakan siapkan penerimaan barang.';
+            ."Referensi Pengiriman: {$deliveryId}\n\n"
+            ."Tindakan yang diperlukan: Mohon siapkan penerimaan barang di lokasi dan catat konfirmasi penerimaan di sistem setelah barang diperiksa.\n"
+            ."Detail: {$link}";
     }
 
     public static function buildReceiptRecorded(ProcurementRequest $request, array $context): string
@@ -278,6 +358,19 @@ class NotificationContentBuilder
             ."Anak Perusahaan: {$subsidiaryName}\n"
             ."Total Transaksi: Rp {$grandTotal}\n\n"
             .'Dokumen negosiasi tersedia. Proses ke tahap pemrosesan.';
+    }
+
+    public static function buildInvoiced(ProcurementRequest $request): string
+    {
+        $schoolName = $request->school->name ?? 'Sekolah';
+        $invoiceNumber = $request->invoice?->invoice_number ?? '-';
+        $grandTotal = $request->grand_total ? number_format($request->grand_total, 0, ',', '.') : '-';
+
+        return "Invoice pengadaan telah diproses.\n\n"
+            ."Sekolah: {$schoolName}\n"
+            ."Nomor Invoice: {$invoiceNumber}\n"
+            ."Total: Rp {$grandTotal}\n\n"
+            .'Silakan lakukan pembayaran sesuai invoice.';
     }
 
     public static function buildCancelled(ProcurementRequest $request, string $reason, ?User $actor = null): string

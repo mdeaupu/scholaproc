@@ -16,10 +16,17 @@ class ProcurementUpdated implements ShouldBroadcastNow
         public string $status,
         public string $eventAction,
         public ?int $updatedBy = null,
+        public ?string $broadcastChannel = null,
     ) {}
 
     public function broadcastOn(): array
     {
+        // Saat broadcastChannel ditentukan, siarkan hanya ke channel tersebut
+        // (dipakai oleh notifikasi in_app agar tidak double-render di frontend).
+        if ($this->broadcastChannel !== null) {
+            return [new PrivateChannel($this->broadcastChannel)];
+        }
+
         $channels = [
             new PrivateChannel("procurement.{$this->procurementId}"),
             new PrivateChannel('procurement-list.admin'),

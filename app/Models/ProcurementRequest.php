@@ -48,6 +48,8 @@ class ProcurementRequest extends Model
 
     public const STATUS_PROCESSING = 'processing';
 
+    public const STATUS_ITEMS_PREPARED = 'items_prepared';
+
     public const STATUS_PARTIALLY_RECEIVED = 'partially_received';
 
     public const STATUS_RECEIVED = 'received';
@@ -107,6 +109,7 @@ class ProcurementRequest extends Model
         self::STATUS_NEGOTIATION => 'Negosiasi Harga',
         self::STATUS_PRICE_AGREED => 'Harga Disepakati',
         self::STATUS_PROCESSING => 'Diproses',
+        self::STATUS_ITEMS_PREPARED => 'Barang Disiapkan',
         self::STATUS_PARTIALLY_RECEIVED => 'Diterima Sebagian',
         self::STATUS_RECEIVED => 'Diterima',
         self::STATUS_INVOICED => 'Ditagih',
@@ -125,6 +128,7 @@ class ProcurementRequest extends Model
         self::STATUS_NEGOTIATION => 'bg-yellow-100 text-yellow-800',
         self::STATUS_PRICE_AGREED => 'bg-teal-100 text-teal-800',
         self::STATUS_PROCESSING => 'bg-indigo-100 text-indigo-800',
+        self::STATUS_ITEMS_PREPARED => 'bg-indigo-100 text-indigo-800',
         self::STATUS_PARTIALLY_RECEIVED => 'bg-indigo-100 text-indigo-800',
         self::STATUS_RECEIVED => 'bg-cyan-100 text-cyan-800',
         self::STATUS_INVOICED => 'bg-blue-100 text-blue-800',
@@ -275,8 +279,18 @@ class ProcurementRequest extends Model
             $this->lockTotals();
             $this->update(['status' => self::STATUS_PRICE_AGREED]);
             $this->recordHistory($actor, self::STATUS_PRICE_AGREED, 'Persetujuan harga kedua pihak tercatat; snapshot harga dikunci.');
-            $this->notifyPriceAgreed();
             app(DocumentGenerationService::class)->issue($this, 'negotiation', $actor);
+        });
+
+        DB::afterCommit(function (): void {
+            try {
+                $this->notifyPriceAgreed();
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim notifikasi harga disepakati', [
+                    'request_id' => $this->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         });
     }
 
@@ -1115,6 +1129,17 @@ class ProcurementRequest extends Model
             ]);
             $this->recordHistory($user, self::STATUS_SUBMITTED);
         });
+
+        DB::afterCommit(function () use ($user): void {
+            try {
+                app(NotificationService::class)->notify($this, 'submitted', [], $user);
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim notifikasi submitted', [
+                    'request_id' => $this->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     public function verify(User $user): void
@@ -1131,9 +1156,19 @@ class ProcurementRequest extends Model
                 'reviewed_by' => $user->id,
             ]);
             $this->recordHistory($user, self::STATUS_VERIFIED);
-            $this->notifyVerified();
             if ($this->hasSubsidiary()) {
                 $this->issuePlanningDocumentIfReady($user);
+            }
+        });
+
+        DB::afterCommit(function (): void {
+            try {
+                $this->notifyVerified();
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim notifikasi verifikasi', [
+                    'request_id' => $this->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
         });
     }
@@ -1213,6 +1248,17 @@ class ProcurementRequest extends Model
             $this->update(['status' => self::STATUS_NEGOTIATION]);
             $this->recordHistory($user, self::STATUS_NEGOTIATION);
         });
+
+        DB::afterCommit(function () use ($user): void {
+            try {
+                app(NotificationService::class)->notify($this, 'negotiation_started', [], $user);
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim notifikasi negosiasi dimulai', [
+                    'request_id' => $this->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     public function confirmPayment(User $user): void
@@ -1266,6 +1312,42 @@ class ProcurementRequest extends Model
             $this->recordHistory($user, self::STATUS_COMPLETED);
             app(DocumentGenerationService::class)->issue($this, 'receipt', $user);
             app(DocumentGenerationService::class)->issue($this, 'cover', $user);
+        });
+
+        DB::afterCommit(function (): void {
+            try {
+                $this->notifyCompleted();
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim notifikasi selesai', [
+                    'request_id' => $this->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
+    }
+
+    public function markItemsPrepared(User $user): void
+    {
+        $this->authorizeInternal($user);
+
+        if (! in_array($this->status, [self::STATUS_PROCESSING, self::STATUS_PARTIALLY_RECEIVED, self::STATUS_DISPUTED], true)) {
+            throw new Exception('Barang hanya dapat ditandai disiapkan pada status pemrosesan, penerimaan sebagian, atau disputed.');
+        }
+
+        DB::transaction(function () use ($user): void {
+            $this->update(['status' => self::STATUS_ITEMS_PREPARED]);
+            $this->recordHistory($user, self::STATUS_ITEMS_PREPARED, 'Barang telah disiapkan oleh Anak Perusahaan dan siap untuk dikirim.');
+        });
+
+        DB::afterCommit(function (): void {
+            try {
+                $this->notifyItemsPrepared();
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim notifikasi barang disiapkan', [
+                    'request_id' => $this->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         });
     }
 

@@ -101,7 +101,6 @@ class ProcurementProcessPanel extends Component
 
         try {
             $this->procurementRequest->submit(auth()->user());
-            $this->procurementRequest->notifySubmitted();
             $this->success('Pengajuan berhasil di-submit ke sistem.');
         } catch (Exception $e) {
             $this->error($e->getMessage());
@@ -114,7 +113,6 @@ class ProcurementProcessPanel extends Component
 
         try {
             $this->procurementRequest->verify(auth()->user());
-            $this->procurementRequest->notifyVerified();
             $this->success('Pengajuan berhasil diverifikasi.');
         } catch (Exception $e) {
             $this->error($e->getMessage());
@@ -133,7 +131,6 @@ class ProcurementProcessPanel extends Component
 
         try {
             $this->procurementRequest->reject(auth()->user(), $this->rejectReason);
-            $this->procurementRequest->notifyRejected($this->rejectReason);
             $this->success('Pengajuan telah ditolak.');
             $this->rejectModal = false;
             $this->rejectReason = '';
@@ -194,7 +191,6 @@ class ProcurementProcessPanel extends Component
 
         try {
             $this->procurementRequest->complete(auth()->user());
-            $this->procurementRequest->notifyCompleted();
             $this->success('Proses pengadaan telah selesai dan BAST dapat diterbitkan.');
         } catch (Exception $e) {
             $this->error($e->getMessage());

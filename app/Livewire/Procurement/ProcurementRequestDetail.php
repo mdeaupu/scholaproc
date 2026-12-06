@@ -3,6 +3,7 @@
 namespace App\Livewire\Procurement;
 
 use App\Actions\Procurement\SubmitProcurementRequest as SubmitProcurementRequestAction;
+use App\Models\Notification;
 use App\Models\ProcurementRequest;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class ProcurementRequestDetail extends Component
     {
         $this->authorizeSchoolScope($procurementRequest);
         $this->procurementRequest = $procurementRequest;
+        $this->markCurrentProcurementNotificationsAsRead();
         if ($procurementRequest->status === ProcurementRequest::STATUS_NEGOTIATION) {
             $this->activeTab = 'negosiasi';
         }
@@ -116,6 +118,56 @@ class ProcurementRequestDetail extends Component
         };
     }
 
+    public function markCurrentProcurementNotificationsAsRead(): void
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            return;
+        }
+
+        $query = Notification::inApp()
+            ->where('procurement_request_id', $this->procurementRequest->id)
+            ->unread();
+
+        if ($user->isSuperAdmin() || $user->isAdmin()) {
+            $query->forInternal();
+        } elseif ($user->isSchool() && $user->school_id) {
+            $query->forSchool($user->school_id);
+        }
+
+        if ($query->update(['read_at' => now()]) > 0) {
+            $this->dispatch('notifications-updated');
+        }
+    }
+
+    public function getLatestFailedWhatsappProperty(): ?Notification
+    {
+        return Notification::where('procurement_request_id', $this->procurementRequest->id)
+            ->where('channel', Notification::CHANNEL_WHATSAPP)
+            ->whereIn('status', [Notification::STATUS_FAILED, Notification::STATUS_PENDING])
+            ->latest()
+            ->first();
+    }
+
+    public function retryLastWhatsappNotification(): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->isSuperAdmin() || $user?->isAdmin(), 403);
+
+        $notification = $this->latestFailedWhatsapp;
+
+        if (! $notification) {
+            $this->error('Tidak ada notifikasi WhatsApp gagal yang dapat dikirim ulang.');
+
+            return;
+        }
+
+        $notification->retry();
+
+        $this->success('Notifikasi WhatsApp berhasil dikirim ulang.');
+    }
+
     private function defaultTabForStatus(string $status): string
     {
         return match (true) {
@@ -192,7 +244,7 @@ class ProcurementRequestDetail extends Component
         $this->authorizeSchoolScope($this->procurementRequest);
         $this->procurementRequest->refresh();
         $this->loadDetails();
-
+        $this->markCurrentProcurementNotificationsAsRead();
         $this->advanceTabToStage();
     }
 

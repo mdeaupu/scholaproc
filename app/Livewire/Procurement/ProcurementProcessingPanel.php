@@ -10,6 +10,7 @@ use App\Models\ProcurementReceiptItem;
 use App\Models\ProcurementRequest;
 use App\Models\User;
 use App\Services\DocumentGenerationService;
+use App\Services\NotificationService;
 use App\Services\ProcurementProcessingService;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -405,6 +406,10 @@ class ProcurementProcessingPanel extends Component
                     eventAction: 'purchase_order_issued',
                     updatedBy: auth()->id(),
                 );
+
+                if ($fresh->status === ProcurementRequest::STATUS_PROCESSING) {
+                    app(NotificationService::class)->notify($fresh, 'processing_started', [], auth()->user());
+                }
             } catch (\Throwable $e) {
                 \Log::warning('Gagal broadcast terbitnya Surat Pesanan', [
                     'request_id' => $request->id,

@@ -501,6 +501,26 @@
             </div>
         </header>
 
+        @if ($isInternal && $this->latestFailedWhatsapp)
+            <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 mt-0.5">
+                    <x-mary-icon name="o-exclamation-triangle" class="h-5 w-5 shrink-0" />
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="font-bold">Notifikasi WhatsApp ke sekolah gagal terkirim</p>
+                    <p class="mt-1 text-xs text-amber-700">
+                        Klik tombol di bawah untuk mengirim ulang notifikasi WhatsApp terkait pengadaan ini.
+                    </p>
+                </div>
+                <div class="ml-auto flex items-center gap-2">
+                    <x-mary-button label="Kirim Ulang Notifikasi WA ke Sekolah" icon="o-paper-airplane"
+                        wire:click="retryLastWhatsappNotification"
+                        wire:loading.attr="disabled" spinner="retryLastWhatsappNotification"
+                        class="btn-sm bg-[#0046FF] text-white hover:bg-[#0046FF]/90" />
+                </div>
+            </div>
+        @endif
+
         @if ($request->status === \App\Models\ProcurementRequest::STATUS_NEEDS_REVISION && $latestRevision)
             <div
                 class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

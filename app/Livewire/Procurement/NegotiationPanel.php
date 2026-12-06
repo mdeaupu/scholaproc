@@ -114,13 +114,15 @@ class NegotiationPanel extends Component
             : ProcurementNegotiation::OFFERED_BY_ADMIN;
 
         try {
-            ProcurementNegotiation::offer(
+            $negotiation = ProcurementNegotiation::offer(
                 $item,
                 $user,
                 $offeredBy,
                 $this->offerPrice,
                 $this->offerNotes ?: null
             );
+
+            $this->procurementRequest->notifyNegotiationOffer($item, $negotiation);
 
             $this->success('Tawaran harga berhasil diajukan. Langkah berikutnya: tunggu tanggapan atau terima penawaran pihak lawan.');
             $this->resetOfferFields();
@@ -151,6 +153,8 @@ class NegotiationPanel extends Component
 
         try {
             $negotiation->accept($user);
+            $item = $negotiation->procurementRequestItem;
+            $this->procurementRequest->notifyNegotiationDecided($item, $negotiation, 'accepted');
             $this->procurementRequest->refresh();
 
             if ($this->procurementRequest->status === ProcurementRequest::STATUS_PRICE_AGREED) {
@@ -205,6 +209,11 @@ class NegotiationPanel extends Component
 
         try {
             $negotiation->reject($user, $this->rejectReason);
+            $item = $negotiation->procurementRequestItem;
+            $decidedBy = $user->isSchool() ? 'school' : 'admin';
+            $this->procurementRequest->notifyNegotiationDecided($item, $negotiation, 'rejected', [
+                'decided_by' => $decidedBy,
+            ]);
             $this->success('Tawaran harga ditolak. Langkah berikutnya: ajukan penawaran balik baru jika diperlukan.');
             $this->showRejectModal = false;
             $this->rejectingNegotiationId = null;

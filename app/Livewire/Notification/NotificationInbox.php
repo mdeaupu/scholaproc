@@ -38,9 +38,30 @@ class NotificationInbox extends Component
         $this->resetPage();
     }
 
+    protected function getListeners(): array
+    {
+        $user = auth()->user();
+        $channels = [];
+
+        if ($user?->isSchool() && $user->school_id) {
+            $channels["echo-private:procurement-list.school.{$user->school_id},ProcurementUpdated"] = 'refresh';
+        }
+
+        if ($user?->isAdmin() || $user?->isSuperAdmin()) {
+            $channels['echo-private:procurement-list.admin,ProcurementUpdated'] = 'refresh';
+        }
+
+        return array_merge(parent::getListeners(), $channels);
+    }
+
+    public function refresh(): void
+    {
+        // Sengaja kosong: pemanggilan method Livewire otomatis memicu re-render query terbaru
+    }
+
     public function sortBy(string $column): void
     {
-        if (!in_array($column, self::SORTABLE_COLUMNS, true)) {
+        if (! in_array($column, self::SORTABLE_COLUMNS, true)) {
             return;
         }
 
@@ -75,7 +96,7 @@ class NotificationInbox extends Component
 
         $this->authorizeNotification($this->detailNotification);
 
-        if (!$this->detailNotification->isRead()) {
+        if (! $this->detailNotification->isRead()) {
             $this->detailNotification->markAsRead();
         }
 
@@ -92,7 +113,7 @@ class NotificationInbox extends Component
         $sortDirection = ($this->sortBy['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
 
         $query = Notification::with('procurementRequest')
-            ->whereHas('procurementRequest', fn($q) => $q->where('school_id', $schoolId))
+            ->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $schoolId))
             ->whereIn('event_type', Notification::SCHOOL_EVENTS)
             ->orderBy($sortColumn, $sortDirection);
 
@@ -114,7 +135,7 @@ class NotificationInbox extends Component
         }
 
         $unreadCount = Notification::unread()
-            ->whereHas('procurementRequest', fn($q) => $q->where('school_id', $schoolId))
+            ->whereHas('procurementRequest', fn ($q) => $q->where('school_id', $schoolId))
             ->whereIn('event_type', Notification::SCHOOL_EVENTS)
             ->count();
 

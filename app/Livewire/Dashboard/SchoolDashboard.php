@@ -10,6 +10,7 @@ use App\Models\ProcurementRequest;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class SchoolDashboard extends Component
@@ -59,23 +60,74 @@ class SchoolDashboard extends Component
             ProcurementRequest::STATUS_PAYMENT_PENDING,
         ];
 
-        // Tren 6 bulan terakhir (tanpa filter tanggal) — untuk chart gabungan bar + garis.
+        $statusCounts = (clone $schoolRequests)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        if ($school) {
+            $negotiationBase = ProcurementNegotiation::pending()
+                ->offeredBy(ProcurementNegotiation::OFFERED_BY_CV)
+                ->whereHas('procurementRequest', fn ($query) => $query->where('school_id', $school->id));
+
+            $pendingNegotiationCount = $negotiationBase->count();
+            $pendingNegotiationItems = $negotiationBase
+                ->with(['procurementRequestItem', 'procurementRequest.subsidiary'])
+                ->latest()
+                ->take(5)
+                ->get();
+        } else {
+            $pendingNegotiationCount = 0;
+            $pendingNegotiationItems = collect();
+        }
         $trendLabels = [];
         $trendCounts = [];
         $trendAmounts = [];
+
+        $trendStart = Carbon::now()->subMonthsNoOverflow(5)->startOfMonth();
+        $trendEnd = Carbon::now()->endOfMonth();
+
+        $trendRows = collect();
+        if ($school) {
+            $driver = DB::connection()->getDriverName();
+            $createdAt = $schoolRequests->getQuery()->qualifyColumn('created_at');
+            $dateExpr = $driver === 'sqlite'
+                ? "strftime('%Y-%m', {$createdAt})"
+                : "DATE_FORMAT({$createdAt}, '%Y-%m')";
+
+            $trendRows = (clone $schoolRequests)
+                ->selectRaw(
+                    "{$dateExpr} as ym, ".
+                    'COUNT(DISTINCT procurement_requests.id) as cnt, '.
+                    "SUM(CASE WHEN procurement_requests.status NOT IN ('draft','rejected','cancelled') ".
+                    'THEN COALESCE(procurement_request_items.quantity, 0) * COALESCE(procurement_request_items.estimated_price, 0) '.
+                    'ELSE 0 END) as est_total'
+                )
+                ->join(
+                    'procurement_request_items',
+                    'procurement_request_items.procurement_request_id',
+                    '=',
+                    'procurement_requests.id',
+                    'left'
+                )
+                ->whereBetween('procurement_requests.created_at', [
+                    $trendStart->toDateTimeString(),
+                    $trendEnd->toDateTimeString(),
+                ])
+                ->groupBy('ym')
+                ->get()
+                ->keyBy('ym');
+        }
+
         foreach (range(5, 0) as $monthsAgo) {
             $monthStart = Carbon::now()->subMonthsNoOverflow($monthsAgo)->startOfMonth();
-            $monthEnd = $monthStart->copy()->endOfMonth();
-            $monthQuery = $school
-                ? $school->procurementRequests()->whereBetween('procurement_requests.created_at', [
-                    $monthStart->toDateTimeString(),
-                    $monthEnd->toDateTimeString(),
-                ])->getQuery()
-                : ProcurementRequest::whereKey(-1);
+            $ym = $monthStart->format('Y-m');
 
             $trendLabels[] = $monthStart->copy()->locale('id')->isoFormat('MMM YYYY');
-            $trendCounts[] = (clone $monthQuery)->count();
-            $trendAmounts[] = ProcurementRequest::sumEstimatedAmount($monthQuery);
+
+            $row = $trendRows->get($ym);
+            $trendCounts[] = (int) ($row->cnt ?? 0);
+            $trendAmounts[] = (float) ($row->est_total ?? 0);
         }
 
         // Pengelompokan per kategori paket (null → Lainnya).
@@ -170,18 +222,10 @@ class SchoolDashboard extends Component
 
         return view('livewire.dashboard.school-dashboard', [
             'schoolName' => $school?->name ?? 'Sekolah Belum Terpilih',
-            'activeCount' => (clone $schoolRequests)->active()->count(),
-            'completedCount' => (clone $schoolRequests)->completed()->count(),
-            'pendingNegotiationCount' => $school
-                ? ProcurementNegotiation::pending()
-                    ->offeredBy(ProcurementNegotiation::OFFERED_BY_CV)
-                    ->whereHas('procurementRequest', fn ($query) => $query->where('school_id', $school->id))
-                    ->count()
-                : 0,
-            'paymentPendingCount' => (clone $schoolRequests)->whereIn('status', [
-                ProcurementRequest::STATUS_INVOICED,
-                ProcurementRequest::STATUS_PAYMENT_PENDING,
-            ])->count(),
+            'activeCount' => (int) $statusCounts->filter(fn ($v, $k) => in_array($k, ProcurementRequest::ACTIVE_STATUSES))->sum(),
+            'completedCount' => (int) ($statusCounts[ProcurementRequest::STATUS_COMPLETED] ?? 0),
+            'pendingNegotiationCount' => $pendingNegotiationCount,
+            'paymentPendingCount' => (int) (($statusCounts[ProcurementRequest::STATUS_INVOICED] ?? 0) + ($statusCounts[ProcurementRequest::STATUS_PAYMENT_PENDING] ?? 0)),
             'recentRequests' => (clone $schoolRequests)->with(['items', 'packageCategory'])->latest()->take(5)->get(),
             'recentDocuments' => $school
                 ? GeneratedDocument::whereHas('procurementRequest', fn ($query) => $query->where('school_id', $school->id))
@@ -196,26 +240,16 @@ class SchoolDashboard extends Component
                     ->take(5)
                     ->get()
                 : collect(),
-            'totalRequests' => (clone $schoolRequests)->count(),
-            'negotiationWaitingCount' => (clone $schoolRequests)
-                ->where('status', ProcurementRequest::STATUS_NEGOTIATION)
-                ->count(),
-            'inProcessCount' => (clone $schoolRequests)->whereIn('status', $inProcessStatuses)->count(),
+            'totalRequests' => (int) $statusCounts->sum(),
+            'negotiationWaitingCount' => (int) ($statusCounts[ProcurementRequest::STATUS_NEGOTIATION] ?? 0),
+            'inProcessCount' => (int) $statusCounts->filter(fn ($v, $k) => in_array($k, $inProcessStatuses))->sum(),
             'trendLabels' => $trendLabels,
             'trendCounts' => $trendCounts,
             'trendAmounts' => $trendAmounts,
             'categoryBreakdown' => $categoryBreakdown,
             'categoryColors' => $categoryColors,
             'categoryGrandTotal' => $categoryGrandTotal,
-            'pendingNegotiationItems' => $school
-                ? ProcurementNegotiation::pending()
-                    ->offeredBy(ProcurementNegotiation::OFFERED_BY_CV)
-                    ->whereHas('procurementRequest', fn ($query) => $query->where('school_id', $school->id))
-                    ->with(['procurementRequestItem', 'procurementRequest.subsidiary'])
-                    ->latest()
-                    ->take(5)
-                    ->get()
-                : collect(),
+            'pendingNegotiationItems' => $pendingNegotiationItems,
             'todayLabel' => Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY'),
         ])->layout('layouts.app');
     }

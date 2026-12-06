@@ -25,6 +25,11 @@ class AdminDashboard extends Component
         $pendingNegotiationsQuery = ProcurementNegotiation::pending()
             ->offeredBy(ProcurementNegotiation::OFFERED_BY_SCHOOL);
 
+        $statusCounts = $filteredRequests()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         return view('livewire.dashboard.admin-dashboard', [
             'pendingVerifications' => $filteredRequests()
                 ->submitted()
@@ -32,32 +37,20 @@ class AdminDashboard extends Component
                 ->latest()
                 ->limit(10)
                 ->get(),
-            'pendingVerificationCount' => $filteredRequests()->submitted()->count(),
-            'totalActiveProcesses' => $filteredRequests()->active()->count(),
+            'pendingVerificationCount' => (int) ($statusCounts[ProcurementRequest::STATUS_SUBMITTED] ?? 0),
+            'totalActiveProcesses' => (int) $statusCounts->filter(fn ($v, $k) => in_array($k, ProcurementRequest::ACTIVE_STATUSES))->sum(),
             'pendingNegotiations' => (clone $pendingNegotiationsQuery)
                 ->with(['procurementRequest.school', 'user'])
                 ->latest()
                 ->limit(5)
                 ->get(),
             'pendingNegotiationCount' => (clone $pendingNegotiationsQuery)->count(),
-            'processingCount' => $filteredRequests()
-                ->where('status', ProcurementRequest::STATUS_PROCESSING)
-                ->count(),
-            'partiallyReceivedCount' => $filteredRequests()
-                ->where('status', ProcurementRequest::STATUS_PARTIALLY_RECEIVED)
-                ->count(),
-            'receivedCount' => $filteredRequests()
-                ->where('status', ProcurementRequest::STATUS_RECEIVED)
-                ->count(),
-            'invoicedCount' => $filteredRequests()
-                ->where('status', ProcurementRequest::STATUS_INVOICED)
-                ->count(),
-            'paymentPendingCount' => $filteredRequests()
-                ->where('status', ProcurementRequest::STATUS_PAYMENT_PENDING)
-                ->count(),
-            'disputedCount' => $filteredRequests()
-                ->where('status', ProcurementRequest::STATUS_DISPUTED)
-                ->count(),
+            'processingCount' => (int) ($statusCounts[ProcurementRequest::STATUS_PROCESSING] ?? 0),
+            'partiallyReceivedCount' => (int) ($statusCounts[ProcurementRequest::STATUS_PARTIALLY_RECEIVED] ?? 0),
+            'receivedCount' => (int) ($statusCounts[ProcurementRequest::STATUS_RECEIVED] ?? 0),
+            'invoicedCount' => (int) ($statusCounts[ProcurementRequest::STATUS_INVOICED] ?? 0),
+            'paymentPendingCount' => (int) ($statusCounts[ProcurementRequest::STATUS_PAYMENT_PENDING] ?? 0),
+            'disputedCount' => (int) ($statusCounts[ProcurementRequest::STATUS_DISPUTED] ?? 0),
         ])->layout('layouts.app');
     }
 }

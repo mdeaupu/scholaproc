@@ -32,18 +32,20 @@ class SuperAdminDashboard extends Component
             ->when($this->schoolId, fn ($query) => $query->where('school_id', $this->schoolId))
             ->inPeriod($this->dateFrom, $this->dateTo);
 
+        $statusBreakdown = $filteredRequests()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         return view('livewire.dashboard.superadmin-dashboard', [
             'totalSchools' => School::where('status', 'active')->count(),
             'totalActiveUsers' => User::active()->count(),
             'totalAdminUsers' => User::active()->admin()->count(),
             'totalSchoolUsers' => User::active()->school()->count(),
-            'totalRequests' => $filteredRequests()->count(),
-            'totalSubmittedRequests' => $filteredRequests()->submitted()->count(),
-            'totalCompletedRequests' => $filteredRequests()->completed()->count(),
-            'statusBreakdown' => $filteredRequests()
-                ->selectRaw('status, COUNT(*) as total')
-                ->groupBy('status')
-                ->pluck('total', 'status'),
+            'totalRequests' => $statusBreakdown->sum(),
+            'totalSubmittedRequests' => (int) ($statusBreakdown[ProcurementRequest::STATUS_SUBMITTED] ?? 0),
+            'totalCompletedRequests' => (int) ($statusBreakdown[ProcurementRequest::STATUS_COMPLETED] ?? 0),
+            'statusBreakdown' => $statusBreakdown,
             'grandTotalEstimated' => ProcurementRequest::sumEstimatedAmount($filteredRequests()),
             'grandTotalOfficial' => ProcurementRequest::sumOfficialAmount($filteredRequests()),
             'totalDocuments' => GeneratedDocument::whereHas('procurementRequest', $filteredRequests)->count(),

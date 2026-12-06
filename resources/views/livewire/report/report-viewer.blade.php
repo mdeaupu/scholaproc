@@ -64,21 +64,21 @@
     {{-- Filter & Unduh Laporan --}}
     <x-mary-card shadow>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            <x-mary-select wire:model.live="period" :options="$periodPresets" label="Periode" />
+            <x-mary-select wire:model.live.debounce.300ms="period" :options="$periodPresets" label="Periode" />
 
             @if ($period === \App\Support\ReportFilter::CUSTOM)
-                <x-mary-input type="date" wire:model.live="date_from" label="Dari Tanggal" />
-                <x-mary-input type="date" wire:model.live="date_to" label="Sampai Tanggal" />
+                <x-mary-input type="date" wire:model.blur="date_from" label="Dari Tanggal" />
+                <x-mary-input type="date" wire:model.blur="date_to" label="Sampai Tanggal" />
             @endif
 
-            <x-mary-select wire:model.live="school_id" :options="$schools" label="Sekolah" placeholder="Semua Sekolah" />
-            <x-mary-select wire:model.live="subsidiary_id" :options="$subsidiaries" label="Anak Perusahaan"
+            <x-mary-select wire:model.live.debounce.300ms="school_id" :options="$schools" label="Sekolah" placeholder="Semua Sekolah" />
+            <x-mary-select wire:model.live.debounce.300ms="subsidiary_id" :options="$subsidiaries" label="Anak Perusahaan"
                 placeholder="Semua Anak Perusahaan" />
-            <x-mary-select wire:model.live="funding_source_id" :options="$fundingSources" label="Sumber Dana"
+            <x-mary-select wire:model.live.debounce.300ms="funding_source_id" :options="$fundingSources" label="Sumber Dana"
                 placeholder="Semua Sumber Dana" />
-            <x-mary-select wire:model.live="budget_year_id" :options="$budgetYears" label="Tahun Anggaran"
+            <x-mary-select wire:model.live.debounce.300ms="budget_year_id" :options="$budgetYears" label="Tahun Anggaran"
                 placeholder="Semua Tahun Anggaran" />
-            <x-mary-select wire:model.live="status" :options="$statusLabels" label="Status" placeholder="Semua Status" />
+            <x-mary-select wire:model.live.debounce.300ms="status" :options="$statusLabels" label="Status" placeholder="Semua Status" />
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-3 mt-5 pt-4 border-t border-gray-100">

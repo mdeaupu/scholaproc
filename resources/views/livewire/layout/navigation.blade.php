@@ -12,21 +12,35 @@ new class extends Component
 
     public bool $logoutModal = false;
 
+    public bool $notificationsLoaded = false;
+
     public ?int $activeProcurementRequestId = null;
+
+    protected ?int $cachedUnreadCount = null;
 
     public function getUnreadCountProperty(): int
     {
+        if ($this->cachedUnreadCount !== null) {
+            return $this->cachedUnreadCount;
+        }
+
         $user = auth()->user();
 
         if (! $user) {
+            $this->cachedUnreadCount = 0;
+
             return 0;
         }
 
         if ($user->isSuperAdmin() || $user->isAdmin()) {
-            return Notification::inApp()->forInternal()->unread()->count();
+            $count = Notification::inApp()->forInternal()->unread()->count();
+        } else {
+            $count = Notification::inApp()->forSchool($user->school_id)->unread()->count();
         }
 
-        return Notification::inApp()->forSchool($user->school_id)->unread()->count();
+        $this->cachedUnreadCount = $count;
+
+        return $count;
     }
 
     protected function getListeners(): array
@@ -76,6 +90,42 @@ new class extends Component
                 ->take(15)
                 ->get();
         }
+
+        $this->notificationsLoaded = true;
+    }
+
+    public function loadNotifications(): void
+    {
+        if ($this->notificationsLoaded) {
+            return;
+        }
+
+        $user = auth()->user();
+
+        if (! $user) {
+            $this->notifications = collect();
+            $this->notificationsLoaded = true;
+
+            return;
+        }
+
+        if ($user->isSuperAdmin() || $user->isAdmin()) {
+            $this->notifications = Notification::inApp()->forInternal()
+                ->whereNull('read_at')
+                ->latest()
+                ->take(15)
+                ->get();
+        } elseif ($user->isSchool() && $user->school_id) {
+            $this->notifications = Notification::inApp()->forSchool($user->school_id)
+                ->whereNull('read_at')
+                ->latest()
+                ->take(15)
+                ->get();
+        } else {
+            $this->notifications = collect();
+        }
+
+        $this->notificationsLoaded = true;
     }
 
     public function refreshNotifications(): void
@@ -98,6 +148,12 @@ new class extends Component
             }
 
             $query->update(['read_at' => now()]);
+        }
+
+        $this->cachedUnreadCount = null;
+
+        if (! $this->notificationsLoaded) {
+            return;
         }
 
         if ($user->isSuperAdmin() || $user->isAdmin()) {
@@ -161,6 +217,7 @@ new class extends Component
         }
 
         $this->notifications = collect();
+        $this->cachedUnreadCount = null;
     }
 
     /**
@@ -231,7 +288,7 @@ new class extends Component
                     <div class="flex items-center gap-3 shrink-0">
                         <!-- Notifikasi Bell -->
                         <div class="relative" x-data="{ bellOpen: false }" @click.outside="bellOpen = false" @keydown.escape.window="bellOpen = false" wire:key="school-bell-dropdown">
-                            <button @click="bellOpen = !bellOpen" class="relative p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition shrink-0" title="Notifikasi" :aria-expanded="bellOpen">
+                            <button @click="if (!bellOpen && !$wire.notificationsLoaded) { $wire.loadNotifications() }; bellOpen = !bellOpen" class="relative p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition shrink-0" title="Notifikasi" :aria-expanded="bellOpen">
                                 <x-mary-icon name="o-bell-alert" class="w-6 h-6" />
                                 @if ($this->unreadCount > 0)
                                     <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white z-10"></span>
@@ -403,7 +460,7 @@ new class extends Component
         <x-slot:actions>
             @if ($user?->isSuperAdmin() || $user?->isAdmin())
                 <div class="relative" x-data="{ bellOpen: false }" @click.outside="bellOpen = false" @keydown.escape.window="bellOpen = false" wire:key="internal-bell-dropdown">
-                    <button @click="bellOpen = !bellOpen" class="relative p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition shrink-0" title="Notifikasi" :aria-expanded="bellOpen">
+                    <button @click="if (!bellOpen && !$wire.notificationsLoaded) { $wire.loadNotifications() }; bellOpen = !bellOpen" class="relative p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition shrink-0" title="Notifikasi" :aria-expanded="bellOpen">
                         <x-mary-icon name="o-bell-alert" class="w-6 h-6" />
                         @if ($this->unreadCount > 0)
                             <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white z-10"></span>

@@ -52,7 +52,7 @@ class ProcurementRequestDetail extends Component
 
         try {
             $this->procurementRequest = $submitRequest->handle($this->procurementRequest, auth()->user());
-            $this->loadDetails();
+            $this->loadDetails(true);
             $this->success('Pengajuan berhasil dikirim untuk diverifikasi.');
         } catch (ValidationException $exception) {
             $this->error($exception->validator->errors()->first());
@@ -243,7 +243,7 @@ class ProcurementRequestDetail extends Component
     {
         $this->authorizeSchoolScope($this->procurementRequest);
         $this->procurementRequest->refresh();
-        $this->loadDetails();
+        $this->loadDetails(true);
         $this->markCurrentProcurementNotificationsAsRead();
         $this->advanceTabToStage();
     }
@@ -260,19 +260,34 @@ class ProcurementRequestDetail extends Component
         $this->refreshDetails();
     }
 
-    private function loadDetails(): void
+    private function loadDetails(bool $force = false): void
     {
-        $this->procurementRequest->load([
+        $method = $force ? 'load' : 'loadMissing';
+
+        // Relasi inti header — selalu dibutuhkan (ringkasan yang selalu terlihat)
+        $this->procurementRequest->{$method}([
             'school.account',
             'packageCategory',
             'fundingSource',
             'budgetYear',
             'items.unit',
-            'histories.createdBy',
-            'deliveries.items.requestItem',
-            'receipts.items.requestItem',
-            'documents',
         ]);
+
+        // Relasi berat khusus tab — muat hanya saat tab relevan aktif
+        if ($this->activeTab === 'riwayat') {
+            $this->procurementRequest->{$method}('histories.createdBy');
+        }
+
+        if ($this->activeTab === 'pengiriman') {
+            $this->procurementRequest->{$method}([
+                'deliveries.items.requestItem',
+                'receipts.items.requestItem',
+            ]);
+        }
+
+        if ($this->activeTab === 'dokumen') {
+            $this->procurementRequest->{$method}('documents');
+        }
     }
 
     private function authorizeSchoolScope(ProcurementRequest $request): void

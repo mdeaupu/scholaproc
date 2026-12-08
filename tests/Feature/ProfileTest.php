@@ -25,7 +25,12 @@ test('profile page is displayed', function () {
 
 test('superadmin, admin, dan school dapat memperbarui name, email, dan phone', function () {
     foreach (['superadmin', 'admin', 'school'] as $role) {
-        $user = User::factory()->{$role}()->create();
+        if ($role === 'school') {
+            $school = School::factory()->create(['phone_number' => '']);
+            $user = User::factory()->school()->create(['school_id' => $school->id]);
+        } else {
+            $user = User::factory()->{$role}()->create();
+        }
 
         $this->actingAs($user);
 
@@ -43,6 +48,53 @@ test('superadmin, admin, dan school dapat memperbarui name, email, dan phone', f
         $this->assertSame("baru-{$role}@example.com", $user->fresh()->email);
         $this->assertNull($user->fresh()->phone);
     }
+});
+
+test('school dengan phone_number kosong dapat mengisi dan mengosongkan nomor WhatsApp cadangan', function () {
+    $school = School::factory()->create(['phone_number' => '']);
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', $user->email)
+        ->set('phone', '081299998888')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('081299998888', $user->fresh()->phone);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', $user->email)
+        ->set('phone', null)
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertNull($user->fresh()->phone);
+});
+
+test('school dengan phone_number terisi tidak menampilkan field nomor dan mengabaikan injeksi phone', function () {
+    $school = School::factory()->create(['phone_number' => '081234567890']);
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+
+    $this->actingAs($user);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertDontSee('Nomor WhatsApp Cadangan')
+        ->assertDontSee('Nomor HP Pribadi');
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', 'Nama Diperbarui')
+        ->set('email', 'baru-school@example.com')
+        ->set('phone', '081299998888')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('081234567890', $school->fresh()->phone_number);
+    $this->assertNull($user->fresh()->phone);
 });
 
 test('email verified timestamp is unchanged when the email address is unchanged', function () {

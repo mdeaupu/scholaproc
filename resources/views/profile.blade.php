@@ -80,7 +80,7 @@
             </template>
             <div class="min-w-0">
                 <h2 class="text-xl font-bold text-black truncate" x-text="name"></h2>
-                    <p class="text-sm text-gray-500 truncate">{{ '@' . $user->username }}</p>
+                    <p class="text-sm text-gray-500 truncate">{{ $user->username }}</p>
                     <div class="flex flex-wrap items-center gap-2 mt-2">
                         <span
                             class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#0046FF]/10 text-[#0046FF] border-[#0046FF]/20">

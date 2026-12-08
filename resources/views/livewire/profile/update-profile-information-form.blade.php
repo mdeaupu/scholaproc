@@ -65,6 +65,17 @@ new class extends Component
             ->join('');
     }
 
+    public function canEditPhone(): bool
+    {
+        $user = Auth::user();
+
+        if ($user->isSchool() && filled($user->school?->phone_number)) {
+            return false;
+        }
+
+        return true;
+    }
+
     /**
      * Update the profile information for the currently authenticated user.
      */
@@ -72,12 +83,17 @@ new class extends Component
     {
         $user = Auth::user();
 
-        $validated = $this->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
-            'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
+        ];
+
+        if ($this->canEditPhone()) {
+            $rules['phone'] = ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]+$/'];
+        }
+
+        $validated = $this->validate($rules);
 
         if ($this->avatar) {
             $path = $this->avatar->store('avatars', 'public');
@@ -90,7 +106,9 @@ new class extends Component
             unset($validated['avatar']);
         }
 
-        $validated['phone'] = $validated['phone'] === '' ? null : $validated['phone'];
+        if ($this->canEditPhone()) {
+            $validated['phone'] = $validated['phone'] === '' ? null : $validated['phone'];
+        }
 
         $user->fill($validated);
 
@@ -266,24 +284,25 @@ new class extends Component
             @endif
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        @if ($this->canEditPhone())
             <div>
-                <label class="block text-sm font-semibold text-black mb-1.5">Nomor HP Pribadi</label>
-                <x-mary-input wire:model="phone" icon="o-phone" placeholder="081234567890" autocomplete="tel"
-                    class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
-                <p class="mt-1.5 text-xs text-gray-500">
-                    {{ __('Nomor telepon ponsel pribadi Anda. Kosongkan untuk menghapus.') }}
-                </p>
+                @if ($currentUser->isSchool())
+                    <label class="block text-sm font-semibold text-black mb-1.5">Nomor WhatsApp Cadangan</label>
+                    <x-mary-input wire:model="phone" icon="o-phone" placeholder="081234567890" autocomplete="tel"
+                        class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
+                    <p class="mt-1.5 text-xs text-gray-500">
+                        {{ __('Nomor WhatsApp resmi sekolah belum terdaftar. Isi nomor WA aktif di sini sebagai penerima cadangan notifikasi pengadaan.') }}
+                    </p>
+                @else
+                    <label class="block text-sm font-semibold text-black mb-1.5">Nomor HP Pribadi</label>
+                    <x-mary-input wire:model="phone" icon="o-phone" placeholder="081234567890" autocomplete="tel"
+                        class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
+                    <p class="mt-1.5 text-xs text-gray-500">
+                        {{ __('Nomor telepon ponsel pribadi Anda. Kosongkan untuk menghapus.') }}
+                    </p>
+                @endif
             </div>
-            <div>
-                <label class="block text-sm font-semibold text-black mb-1.5">Username Login</label>
-                <x-mary-input :value="auth()->user()->username" icon="o-at-symbol" readonly disabled
-                    class="input-md bg-gray-100 border-gray-200 text-gray-600 rounded-xl" />
-                <p class="mt-1.5 text-xs text-gray-500">
-                    {{ __('Username login tidak dapat diubah melalui halaman ini.') }}
-                </p>
-            </div>
-        </div>
+        @endif
 
         <div class="flex flex-wrap items-center gap-3 pt-5 border-t border-gray-100">
             <x-mary-button label="Simpan Perubahan" type="submit" icon="o-check"

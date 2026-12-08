@@ -17,12 +17,9 @@
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari notifikasi..." wire:model.live.debounce.300ms="search"
                 icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-80" />
-            <x-mary-select wire:model.live="channelFilter" :options="[
-                ['id' => 'all', 'name' => 'Semua Channel'],
-                ['id' => 'in_app', 'name' => 'In-App'],
-                ['id' => 'whatsapp', 'name' => 'WhatsApp'],
-                ['id' => 'email', 'name' => 'Email'],
-            ]" class="w-40" />
+            @unless ($this->isSchoolUser())
+                <x-mary-select wire:model.live="channelFilter" :options="$this->availableChannelOptions()" class="w-40" />
+            @endunless
             <x-mary-button label="Refresh" icon="o-arrow-path" wire:click="$refresh" spinner="$refresh"
                 class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto" />
         </div>

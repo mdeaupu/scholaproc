@@ -194,7 +194,7 @@ test('school user cannot view detail of other school notification', function () 
         ->assertStatus(403);
 });
 
-test('notification inbox can filter by channel', function () {
+test('notification inbox can filter by channel (school hanya in_app)', function () {
     $school = createSchoolUser();
     actingAs($school);
 
@@ -208,6 +208,71 @@ test('notification inbox can filter by channel', function () {
 
             return in_array($inApp->id, $ids) && ! in_array($whatsapp->id, $ids);
         });
+});
+
+test('school inbox tidak merender dropdown filter channel', function () {
+    $school = createSchoolUser();
+    actingAs($school);
+
+    Livewire::test(NotificationInbox::class)
+        ->assertDontSee('Semua Channel')
+        ->assertDontSee('WhatsApp')
+        ->assertDontSee('Email')
+        ->assertSee('Cari notifikasi...')
+        ->assertSee('Refresh');
+});
+
+test('school inbox menormalisasi channel filter whatsapp/email kembali ke all', function () {
+    $school = createSchoolUser();
+    actingAs($school);
+
+    $inApp = createSchoolNotification($school, 'verified');
+
+    Livewire::test(NotificationInbox::class)
+        ->set('channelFilter', 'whatsapp')
+        ->assertSet('channelFilter', 'all')
+        ->assertViewHas('notifications', function ($notifications) use ($inApp) {
+            return $notifications->pluck('id')->contains($inApp->id);
+        });
+});
+
+test('school inbox tidak pernah menampilkan notifikasi whatsapp atau email meski filter disuntik', function () {
+    $school = createSchoolUser();
+    actingAs($school);
+
+    $inApp = createSchoolNotification($school, 'verified', ['channel' => Notification::CHANNEL_IN_APP]);
+    $whatsapp = createSchoolNotification($school, 'rejected', ['channel' => Notification::CHANNEL_WHATSAPP]);
+
+    Livewire::test(NotificationInbox::class)
+        ->set('channelFilter', 'email')
+        ->assertSet('channelFilter', 'all')
+        ->assertViewHas('notifications', function ($notifications) use ($inApp, $whatsapp) {
+            $ids = $notifications->pluck('id')->toArray();
+
+            return in_array($inApp->id, $ids) && ! in_array($whatsapp->id, $ids);
+        });
+});
+
+test('admin inbox UI tetap menampilkan semua opsi filter kanal', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    actingAs($admin);
+
+    Livewire::test(NotificationInbox::class)
+        ->assertSee('Semua Channel')
+        ->assertSee('In-App')
+        ->assertSee('WhatsApp')
+        ->assertSee('Email');
+});
+
+test('superadmin inbox UI tetap menampilkan semua opsi filter kanal', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+    actingAs($superadmin);
+
+    Livewire::test(NotificationInbox::class)
+        ->assertSee('Semua Channel')
+        ->assertSee('In-App')
+        ->assertSee('WhatsApp')
+        ->assertSee('Email');
 });
 
 test('notification inbox can search by message content', function () {

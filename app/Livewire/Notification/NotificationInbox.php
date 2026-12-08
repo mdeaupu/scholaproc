@@ -25,17 +25,46 @@ class NotificationInbox extends Component
 
     public function mount(): void
     {
-        // Dibuka untuk semua role: school, admin, dan superadmin.
+        $this->normalizeChannelFilter();
     }
 
     public function updatedChannelFilter(): void
     {
         $this->resetPage();
+
+        $this->normalizeChannelFilter();
     }
 
     public function updatedSearch(): void
     {
         $this->resetPage();
+    }
+
+    public function availableChannelOptions(): array
+    {
+        $options = [
+            ['id' => 'all', 'name' => 'Semua Channel'],
+            ['id' => 'in_app', 'name' => 'In-App'],
+        ];
+
+        if (! $this->isSchoolUser()) {
+            $options[] = ['id' => 'whatsapp', 'name' => 'WhatsApp'];
+            $options[] = ['id' => 'email', 'name' => 'Email'];
+        }
+
+        return $options;
+    }
+
+    public function isSchoolUser(): bool
+    {
+        return auth()->user()?->isSchool() ?? false;
+    }
+
+    private function normalizeChannelFilter(): void
+    {
+        if ($this->isSchoolUser() && ! in_array($this->channelFilter, ['all', 'in_app'], true)) {
+            $this->channelFilter = 'all';
+        }
     }
 
     protected function getListeners(): array
@@ -124,7 +153,7 @@ class NotificationInbox extends Component
         $query->whereIn('event_type', Notification::SCHOOL_EVENTS)
             ->orderBy($sortColumn, $sortDirection);
 
-        if ($this->channelFilter !== 'all') {
+        if ($this->channelFilter !== 'all' && (! $this->isSchoolUser() || $this->channelFilter === Notification::CHANNEL_IN_APP)) {
             $query->where('channel', $this->channelFilter);
         }
 

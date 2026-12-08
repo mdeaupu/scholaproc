@@ -35,13 +35,14 @@ test('notify creates whatsapp and email notifications for submitted event', func
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
     $email = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_EMAIL)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp)->not->toBeNull();
-    expect($whatsapp->recipient)->toBe('08111222333');
-    expect($whatsapp->message_content)->toContain('Pengajuan pengadaan baru');
-
-    expect($email)->not->toBeNull();
-    expect($email->recipient)->toBe('admin@cv.com');
+    // submitted adalah event internal (AUDIENCE_INTERNAL), bukan whitelist WhatsApp; email default dimatikan
+    expect($whatsapp)->toBeNull();
+    expect($email)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_INTERNAL);
+    expect($inApp->event_type)->toBe('submitted');
 });
 
 test('notify sends to school for document_generated event', function () {
@@ -52,13 +53,14 @@ test('notify sends to school for document_generated event', function () {
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
     $email = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_EMAIL)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp)->not->toBeNull();
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('Dokumen pengadaan telah tersedia');
-
-    expect($email)->not->toBeNull();
-    expect($email->recipient)->toBe('sekolah@test.com');
+    // document_generated bukan whitelist WhatsApp; email default dimatikan
+    expect($whatsapp)->toBeNull();
+    expect($email)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('document_generated');
 });
 
 test('notify sends to school for verified event', function () {
@@ -68,9 +70,13 @@ test('notify sends to school for verified event', function () {
     $service->notify($pr, 'verified');
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('telah diverifikasi oleh Admin');
+    // verified bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('verified');
 });
 
 test('notify sends to school for rejected event', function () {
@@ -80,10 +86,13 @@ test('notify sends to school for rejected event', function () {
     $service->notify($pr, 'rejected', ['reason' => 'Dokumen tidak lengkap']);
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('DITOLAK');
-    expect($whatsapp->message_content)->toContain('Dokumen tidak lengkap');
+    // rejected bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('rejected');
 });
 
 test('notify sends to school for supplier_assigned event', function () {
@@ -93,9 +102,13 @@ test('notify sends to school for supplier_assigned event', function () {
     $service->notify($pr, 'supplier_assigned');
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('Anak Perusahaan telah ditunjuk');
+    // supplier_assigned bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('supplier_assigned');
 });
 
 test('notify sends to school for items_prepared event', function () {
@@ -105,9 +118,13 @@ test('notify sends to school for items_prepared event', function () {
     $service->notify($pr, 'items_prepared');
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('Barang pengadaan telah disiapkan');
+    // items_prepared bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('items_prepared');
 });
 
 test('notify cancelled by school routes to admin pusat', function () {
@@ -118,11 +135,13 @@ test('notify cancelled by school routes to admin pusat', function () {
     $service->notify($pr, 'cancelled', ['reason' => 'Anggaran dialihkan'], $schoolUser);
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp)->not->toBeNull();
-    expect($whatsapp->recipient)->toBe('08111222333');
-    expect($whatsapp->message_content)->toContain('DIBATALKAN');
-    expect($whatsapp->message_content)->toContain('Anggaran dialihkan');
+    // cancelled oleh sekolah → AUDIENCE_INTERNAL, bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_INTERNAL);
+    expect($inApp->event_type)->toBe('cancelled');
 });
 
 test('notify cancelled by admin routes to school', function () {
@@ -133,10 +152,13 @@ test('notify cancelled by admin routes to school', function () {
     $service->notify($pr, 'cancelled', ['reason' => 'Kesalahan data'], $admin);
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp)->not->toBeNull();
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('DIBATALKAN');
+    // cancelled bukan whitelist WhatsApp meski audience SCHOOL
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('cancelled');
 });
 
 test('notify sends to school for receipt_verified event', function () {
@@ -146,9 +168,13 @@ test('notify sends to school for receipt_verified event', function () {
     $service->notify($pr, 'receipt_verified');
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('Penerimaan barang telah diverifikasi');
+    // receipt_verified bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('receipt_verified');
 });
 
 test('notify sends to school for completed event', function () {
@@ -160,7 +186,7 @@ test('notify sends to school for completed event', function () {
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
 
     expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('Pengadaan telah SELESAI');
+    expect($whatsapp->message_content)->toContain('PENGADUAN SELESAI');
 });
 
 test('notify does not create notification for unknown event', function () {
@@ -184,6 +210,7 @@ test('notify does not create whatsapp notification when admin phone is empty', f
 });
 
 test('notify does not create email notification when admin email is empty', function () {
+    config(['mail.email_notifications_enabled' => true]);
     config(['waha.admin_cv_email' => '']);
     $pr = createServicePrWithSchool();
     $service = new NotificationService;
@@ -335,11 +362,13 @@ test('notify sends to school for needs_revision event with reason', function () 
     $service->notify($pr, 'needs_revision', ['reason' => 'Dokumen tidak lengkap']);
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp)->not->toBeNull();
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('REVISI');
-    expect($whatsapp->message_content)->toContain('Dokumen tidak lengkap');
+    // needs_revision bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('needs_revision');
 });
 
 test('notify sends to school for record_payment event', function () {
@@ -355,11 +384,13 @@ test('notify sends to school for record_payment event', function () {
     ]);
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp)->not->toBeNull();
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('Pembayaran pengadaan telah dicatat');
-    expect($whatsapp->message_content)->toContain('Rp 1.500.000');
+    // record_payment bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('record_payment');
 });
 
 test('notify sends to school for confirm_payment event', function () {
@@ -373,11 +404,13 @@ test('notify sends to school for confirm_payment event', function () {
     ]);
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    expect($whatsapp)->not->toBeNull();
-    expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('Pembayaran pengadaan telah dikonfirmasi');
-    expect($whatsapp->message_content)->toContain('KW/123/2024');
+    // confirm_payment bukan whitelist WhatsApp
+    expect($whatsapp)->toBeNull();
+    expect($inApp)->not->toBeNull();
+    expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
+    expect($inApp->event_type)->toBe('confirm_payment');
 });
 
 test('notify does not create whatsapp notification when school phone is empty', function () {
@@ -386,7 +419,8 @@ test('notify does not create whatsapp notification when school phone is empty', 
     $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
     $service = new NotificationService;
 
-    $service->notify($pr, 'needs_revision', ['reason' => 'Alasan revisi']);
+    // delivery_recorded ada di whitelist WhatsApp, jadi jika phone kosong maka WA tidak terkirim
+    $service->notify($pr, 'delivery_recorded', ['delivery_id' => 1]);
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
     expect($whatsapp)->toBeNull();

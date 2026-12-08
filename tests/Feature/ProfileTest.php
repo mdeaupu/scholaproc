@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\School;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 
 test('profile page is displayed', function () {
@@ -13,29 +17,29 @@ test('profile page is displayed', function () {
     $response
         ->assertOk()
         ->assertSeeVolt('profile.update-profile-information-form')
-        ->assertSeeVolt('profile.update-password-form')
-        ->assertSeeVolt('profile.delete-user-form');
+        ->assertSeeVolt('profile.update-password-form');
 });
 
-test('profile information can be updated', function () {
-    $user = User::factory()->create();
+test('superadmin, admin, dan school dapat memperbarui name, email, dan phone', function () {
+    foreach (['superadmin', 'admin', 'school'] as $role) {
+        $user = User::factory()->{$role}()->create();
 
-    $this->actingAs($user);
+        $this->actingAs($user);
 
-    $component = Volt::test('profile.update-profile-information-form')
-        ->set('name', 'Test User')
-        ->set('email', 'test@example.com')
-        ->call('updateProfileInformation');
+        Volt::test('profile.update-profile-information-form')
+            ->set('name', 'Nama Diperbarui')
+            ->set('email', "baru-{$role}@example.com")
+            ->set('phone', null)
+            ->call('updateProfileInformation')
+            ->assertHasNoErrors()
+            ->assertDispatched('profile-updated', function ($name, $params) {
+                return $params['name'] === 'Nama Diperbarui' && $params['avatarUrl'] === null;
+            });
 
-    $component
-        ->assertHasNoErrors()
-        ->assertNoRedirect();
-
-    $user->refresh();
-
-    $this->assertSame('Test User', $user->name);
-    $this->assertSame('test@example.com', $user->email);
-    $this->assertNull($user->email_verified_at);
+        $this->assertSame('Nama Diperbarui', $user->fresh()->name);
+        $this->assertSame("baru-{$role}@example.com", $user->fresh()->email);
+        $this->assertNull($user->fresh()->phone);
+    }
 });
 
 test('email verified timestamp is unchanged when the email address is unchanged', function () {
@@ -55,7 +59,31 @@ test('email verified timestamp is unchanged when the email address is unchanged'
     $this->assertNotNull($user->refresh()->email_verified_at);
 });
 
-test('user can delete their account', function () {
+test('mengganti email mengosongkan email_verified_at dan sendVerification menjaga rate limiter', function () {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertNull($user->fresh()->email_verified_at);
+
+    Volt::test('profile.update-profile-information-form')
+        ->call('sendVerification');
+
+    Volt::test('profile.update-profile-information-form')
+        ->call('sendVerification');
+
+    Volt::test('profile.update-profile-information-form')
+        ->call('sendVerification')
+        ->assertDispatched('verification-rate-limited');
+});
+
+test('user cannot delete their own account', function () {
     $user = User::factory()->admin()->create();
 
     $this->actingAs($user);
@@ -64,12 +92,10 @@ test('user can delete their account', function () {
         ->set('password', 'password')
         ->call('deleteUser');
 
-    $component
-        ->assertHasNoErrors()
-        ->assertRedirect('/');
+    $component->assertStatus(403);
 
-    $this->assertGuest();
-    $this->assertSoftDeleted('users', ['id' => $user->id]);
+    $this->assertAuthenticated();
+    $this->assertNotSoftDeleted('users', ['id' => $user->id]);
 });
 
 test('superadmin cannot see or trigger self account deletion', function () {
@@ -88,7 +114,7 @@ test('superadmin cannot see or trigger self account deletion', function () {
     $this->assertNotSoftDeleted('users', ['id' => $user->id]);
 });
 
-test('correct password must be provided to delete account', function () {
+test('self account deletion is rejected regardless of password', function () {
     $user = User::factory()->admin()->create();
 
     $this->actingAs($user);
@@ -97,9 +123,244 @@ test('correct password must be provided to delete account', function () {
         ->set('password', 'wrong-password')
         ->call('deleteUser');
 
-    $component
-        ->assertHasErrors('password')
-        ->assertNoRedirect();
+    $component->assertStatus(403);
 
-    $this->assertNotNull($user->fresh());
+    $this->assertAuthenticated();
+    $this->assertNotSoftDeleted('users', ['id' => $user->id]);
+});
+
+test('properti sensitif tidak dapat disisipkan melalui payload komponen', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create([
+        'username' => 'asli',
+        'role' => 'school',
+        'status' => 'active',
+        'school_id' => $school->id,
+    ]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', 'Diubah')
+        ->set('email', 'diubah@example.com')
+        ->set('username', 'diretas')
+        ->set('role', 'superadmin')
+        ->set('status', 'suspended')
+        ->set('school_id', 999)
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('asli', $user->fresh()->username);
+    $this->assertSame('school', $user->fresh()->role);
+    $this->assertSame('active', $user->fresh()->status);
+    $this->assertSame($school->id, $user->fresh()->school_id);
+});
+
+test('label Aktivitas Terakhir muncul di halaman Informasi Akun', function () {
+    $user = User::factory()->admin()->create();
+
+    $this->actingAs($user);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertSee('Aktivitas Terakhir')
+        ->assertDontSee('Terakhir Login');
+});
+
+test('Informasi Sekolah hanya muncul untuk role school', function () {
+    $school = School::factory()->create([
+        'name' => 'Sekolah Contoh',
+        'npsn' => '9876543210',
+        'address' => 'Jl. Contoh No. 1',
+        'phone_number' => '081234567890',
+        'email' => 'sekolah@example.com',
+        'status' => 'active',
+    ]);
+
+    $schoolUser = User::factory()->school()->create(['school_id' => $school->id]);
+
+    $this->actingAs($schoolUser);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertSee('Informasi Sekolah')
+        ->assertSee('Sekolah Contoh')
+        ->assertSee('9876543210')
+        ->assertSee('Jl. Contoh No. 1')
+        ->assertSee('081234567890')
+        ->assertSee('Aktif');
+
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertDontSee('Informasi Sekolah')
+        ->assertDontSee('Sekolah Contoh')
+        ->assertDontSee('9876543210');
+
+    $superadmin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($superadmin);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertDontSee('Informasi Sekolah');
+});
+
+test('upload gambar valid menyimpan file ke avatars dan memperbarui avatar_path', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    $image = UploadedFile::fake()->image('avatar.jpg')->size(100);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('avatar', $image)
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors()
+        ->assertDispatched('profile-updated', function ($name, $params) {
+            return isset($params['avatarUrl']);
+        });
+
+    $this->assertNotNull($user->fresh()->avatar_path);
+    $this->assertStringStartsWith('avatars/', $user->fresh()->avatar_path);
+    Storage::disk('public')->assertExists($user->fresh()->avatar_path);
+});
+
+test('mengganti avatar menghapus file lama dari disk public', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    $image1 = UploadedFile::fake()->image('avatar1.jpg');
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('avatar', $image1)
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $oldPath = $user->fresh()->avatar_path;
+    Storage::disk('public')->assertExists($oldPath);
+
+    $image2 = UploadedFile::fake()->image('avatar2.png');
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('avatar', $image2)
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertNotSame($oldPath, $user->fresh()->avatar_path);
+    Storage::disk('public')->assertMissing($oldPath);
+    Storage::disk('public')->assertExists($user->fresh()->avatar_path);
+});
+
+test('removeAvatar menghapus file dan mengosongkan avatar_path', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    $image = UploadedFile::fake()->image('avatar.jpg');
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('avatar', $image)
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $path = $user->fresh()->avatar_path;
+    Storage::disk('public')->assertExists($path);
+
+    Volt::test('profile.update-profile-information-form')
+        ->call('removeAvatar')
+        ->assertHasNoErrors()
+        ->assertDispatched('profile-updated', function ($name, $params) {
+            return $params['avatarUrl'] === null;
+        });
+
+    $this->assertNull($user->fresh()->avatar_path);
+    Storage::disk('public')->assertMissing($path);
+});
+
+test('upload file non-gambar atau melebihi 2 MB ditolak validasi', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    $pdf = UploadedFile::fake()->create('document.pdf', 100, 'application/pdf');
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('avatar', $pdf)
+        ->call('updateProfileInformation')
+        ->assertHasErrors(['avatar']);
+
+    $large = UploadedFile::fake()->image('large.jpg')->size(2049);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('avatar', $large)
+        ->call('updateProfileInformation')
+        ->assertHasErrors(['avatar']);
+});
+
+test('update password berhasil dengan current_password yang benar', function () {
+    $user = User::factory()->create(['password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-password-form')
+        ->set('current_password', 'password')
+        ->set('password', 'newpassword123')
+        ->set('password_confirmation', 'newpassword123')
+        ->call('updatePassword')
+        ->assertHasNoErrors();
+
+    $this->assertTrue(Hash::check('newpassword123', $user->fresh()->password));
+});
+
+test('update password gagal jika current_password salah', function () {
+    $user = User::factory()->create(['password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-password-form')
+        ->set('current_password', 'wrong-password')
+        ->set('password', 'newpassword123')
+        ->set('password_confirmation', 'newpassword123')
+        ->call('updatePassword')
+        ->assertHasErrors(['current_password']);
+});
+
+test('/profile tidak menampilkan form hapus akun mandiri untuk semua role', function () {
+    foreach (['school', 'admin', 'superadmin'] as $role) {
+        $user = User::factory()->{$role}()->create();
+
+        $this->actingAs($user);
+
+        $this->get('/profile')
+            ->assertOk()
+            ->assertDontSeeVolt('profile.delete-user-form');
+    }
+});
+
+test('deleteUser ditolak 403 untuk semua role', function () {
+    foreach (['school', 'admin', 'superadmin'] as $role) {
+        $user = User::factory()->{$role}()->create();
+
+        $this->actingAs($user);
+
+        Volt::test('profile.delete-user-form')
+            ->set('password', 'password')
+            ->call('deleteUser')
+            ->assertStatus(403);
+
+        $this->assertNotSoftDeleted('users', ['id' => $user->id]);
+    }
 });

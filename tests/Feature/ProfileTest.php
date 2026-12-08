@@ -2,9 +2,12 @@
 
 use App\Models\School;
 use App\Models\User;
+use App\Notifications\VerifyEmailIndonesian;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Livewire\Volt\Volt;
 
 test('profile page is displayed', function () {
@@ -363,4 +366,64 @@ test('deleteUser ditolak 403 untuk semua role', function () {
 
         $this->assertNotSoftDeleted('users', ['id' => $user->id]);
     }
+});
+
+test('tautan verifikasi bertanda tangan memverifikasi email dan mengarahkan ke profil', function () {
+    $user = User::factory()->admin()->create(['email_verified_at' => null]);
+
+    $this->actingAs($user);
+
+    $url = URL::temporarySignedRoute(
+        'verification.verify',
+        now()->addMinutes(60),
+        ['id' => $user->id, 'hash' => sha1($user->email)]
+    );
+
+    $response = $this->get($url);
+
+    $response->assertRedirectToRoute('profile');
+    $response->assertSessionHas('status', 'email-verified');
+    $this->assertNotNull($user->fresh()->email_verified_at);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertSee('scholaproc-profile-sync');
+});
+
+test('tautan verifikasi dengan signature tidak valid atau hash tidak cocok ditolak 403', function () {
+    $user = User::factory()->admin()->create(['email_verified_at' => null]);
+
+    $this->actingAs($user);
+
+    $tampered = URL::temporarySignedRoute(
+        'verification.verify',
+        now()->addMinutes(60),
+        ['id' => $user->id, 'hash' => sha1($user->email)]
+    ).'&tampered=1';
+
+    $tamperedResponse = $this->get($tampered);
+    $tamperedResponse->assertStatus(403);
+
+    $wrongHash = URL::temporarySignedRoute(
+        'verification.verify',
+        now()->addMinutes(60),
+        ['id' => $user->id, 'hash' => sha1('salah@example.com')]
+    );
+
+    $this->get($wrongHash)->assertStatus(403);
+});
+
+test('sendVerification mengirim notifikasi VerifyEmailIndonesian', function () {
+    Notification::fake();
+
+    $user = User::factory()->admin()->create(['email_verified_at' => null]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', $user->email)
+        ->call('sendVerification');
+
+    Notification::assertSentTo($user, VerifyEmailIndonesian::class);
 });

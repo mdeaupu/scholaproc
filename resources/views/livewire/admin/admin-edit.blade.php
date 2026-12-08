@@ -51,6 +51,10 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <x-mary-input label="Nama Lengkap" wire:model="name" :required="true" />
                                 <x-mary-input label="Email" wire:model="email" type="email" :required="true" />
+                                @if ($user->email)
+                                    <x-mary-badge value="{{ $user->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
+                                        class="{{ $user->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold mt-1" />
+                                @endif
                                 <x-mary-input label="No. Handphone" wire:model="phone" icon="o-phone"
                                     placeholder="0812xxxxxxx" />
                                 <x-mary-input label="Password Baru" wire:model="password" type="password"

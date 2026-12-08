@@ -764,7 +764,7 @@
                             <div class="grid grid-cols-[130px_1fr] gap-2">
                                 <span class="text-gray-500">Email</span>
                                 <span
-                                    class="break-all text-gray-800">{{ $schoolAccount?->email ?? ($school?->email ?? '-') }}</span>
+                                    class="break-all text-gray-800">{{ $school?->email ?: ($schoolAccount?->email ?: '-') }}</span>
                             </div>
                             <div class="grid grid-cols-[130px_1fr] gap-2">
                                 <span class="text-gray-500">No. Telepon</span>

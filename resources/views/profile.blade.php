@@ -51,6 +51,16 @@
     @endphp
 
     <div class="max-w-5xl mx-auto space-y-6">
+    @if (session('status') === 'email-verified')
+        <x-mary-alert icon="o-check-circle"
+            class="bg-green-50 border border-green-200 text-sm"
+            title="Alamat email akun Anda berhasil diverifikasi." />
+    @elseif (session('status') === 'email-already-verified')
+        <x-mary-alert icon="o-information-circle"
+            class="bg-blue-50 border border-blue-200 text-sm"
+            title="Alamat email akun Anda sudah terverifikasi sebelumnya." />
+    @endif
+
     <!-- Header Profil Ringkas -->
     <div class="{{ $card }}" x-data="{
         name: @js($user->name),
@@ -177,4 +187,37 @@
             </div>
         </div>
     </div>
+
+@if (in_array(session('status'), ['email-verified', 'email-already-verified'], true))
+    <script>
+        (function () {
+            var channel = new BroadcastChannel('scholaproc-profile-sync');
+            channel.postMessage({ type: 'email-verified' });
+            try {
+                localStorage.setItem('scholaproc:email-verified', String(Date.now()));
+            } catch (e) {}
+        })();
+    </script>
+@endif
+
+<script>
+    (function () {
+        var isReloading = false;
+        var channel = new BroadcastChannel('scholaproc-profile-sync');
+
+        channel.onmessage = function () {
+            if (!isReloading) {
+                isReloading = true;
+                window.location.reload();
+            }
+        };
+
+        window.addEventListener('storage', function (event) {
+            if (event.key === 'scholaproc:email-verified' && !isReloading) {
+                isReloading = true;
+                window.location.reload();
+            }
+        });
+    })();
+</script>
 </x-app-layout>

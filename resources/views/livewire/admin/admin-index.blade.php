@@ -105,6 +105,10 @@
             @endscope
             @scope('cell_email', $admin)
                 <span class="text-sm text-gray-600">{{ $admin->email ?? '-' }}</span>
+                @if ($admin->email)
+                    <x-mary-badge value="{{ $admin->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
+                        class="{{ $admin->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold" />
+                @endif
             @endscope
             @scope('cell_status', $admin)
                 <span>
@@ -199,8 +203,13 @@
                         </div>
                         <div>
                             <p class="text-xs font-medium text-gray-500">Email</p>
-                            <p class="text-sm font-semibold text-gray-800 mt-0.5 break-all">
-                                {{ $selectedUser->email ?? '-' }}</p>
+                            <p class="text-sm font-semibold text-gray-800 mt-0.5 break-all flex items-center gap-2">
+                                {{ $selectedUser->email ?? '-' }}
+                                @if ($selectedUser->email)
+                                    <x-mary-badge value="{{ $selectedUser->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
+                                        class="{{ $selectedUser->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold" />
+                                @endif
+                            </p>
                         </div>
                         <div>
                             <p class="text-xs font-medium text-gray-500 flex items-center gap-1">
@@ -237,8 +246,13 @@
                                     </div>
                                     <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
                                         <p class="text-xs text-gray-500">Email</p>
-                                        <p class="text-sm font-semibold text-gray-800 mt-0.5 break-all">
-                                            {{ $selectedUser->email ?? '-' }}</p>
+                                        <p class="text-sm font-semibold text-gray-800 mt-0.5 break-all flex items-center gap-2">
+                                            {{ $selectedUser->email ?? '-' }}
+                                            @if ($selectedUser->email)
+                                                <x-mary-badge value="{{ $selectedUser->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
+                                                    class="{{ $selectedUser->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold" />
+                                            @endif
+                                        </p>
                                     </div>
                                     <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
                                         <p class="text-xs text-gray-500">No. Handphone</p>

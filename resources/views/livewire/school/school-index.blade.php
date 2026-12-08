@@ -235,8 +235,13 @@
                             </div>
                             <div class="flex items-start justify-between gap-4">
                                 <span class="text-gray-500 font-medium shrink-0">Email</span>
-                                <span
-                                    class="text-right break-words">{{ $selectedSchool->account->email ?? '-' }}</span>
+                                <span class="text-right break-words flex items-center gap-2 justify-end">
+                                    {{ $selectedSchool->account->email ?? '-' }}
+                                    @if ($selectedSchool->account?->email)
+                                        <x-mary-badge value="{{ $selectedSchool->account->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
+                                            class="{{ $selectedSchool->account->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold" />
+                                    @endif
+                                </span>
                             </div>
                             <div class="flex items-start justify-between gap-4">
                                 <span class="text-gray-500 font-medium shrink-0">Role</span>

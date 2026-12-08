@@ -768,7 +768,7 @@
                             </div>
                             <div class="grid grid-cols-[130px_1fr] gap-2">
                                 <span class="text-gray-500">No. Telepon</span>
-                                <span class="text-gray-800">{{ $school?->phone_number ?? '-' }}</span>
+                                <span class="text-gray-800">{{ $school?->phone_number ?: ($schoolAccount?->phone ?: '-') }}</span>
                             </div>
                             <div class="grid grid-cols-[130px_1fr] gap-2">
                                 <span class="text-gray-500">Alamat Sekolah</span>

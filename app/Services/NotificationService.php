@@ -44,8 +44,9 @@ class NotificationService
         // Jalur 2: WhatsApp hanya untuk sekolah, nomor tersedia, dan event real-time yang diizinkan
         if ($audience === Notification::AUDIENCE_SCHOOL
             && in_array($event, self::WHATSAPP_REALTIME_EVENTS, true)) {
-            $phone = $request->school->phone_number ?? null;
-            if ($phone) {
+            $schoolPhone = $request->school?->phone_number;
+            $phone = filled($schoolPhone) ? $schoolPhone : ($request->school?->account?->phone ?? null);
+            if (filled($phone)) {
                 $this->createNotification($request, $event, Notification::CHANNEL_WHATSAPP, $phone, $message, $triggeredBy, $context);
             }
         }

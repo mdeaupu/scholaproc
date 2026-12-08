@@ -391,3 +391,37 @@ test('notify does not create whatsapp notification when school phone is empty', 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
     expect($whatsapp)->toBeNull();
 });
+
+test('notify creates whatsapp notification with school account phone when school phone is empty', function () {
+    config(['waha.admin_cv_phone' => '08111222333']);
+    $school = School::factory()->create(['phone_number' => '', 'email' => 'sekolah@test.com']);
+    User::factory()->school()->create([
+        'school_id' => $school->id,
+        'phone' => '081299998888',
+    ]);
+    $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+    $service = new NotificationService;
+
+    $service->notify($pr, 'delivery_recorded', ['delivery_id' => 1]);
+
+    $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    expect($whatsapp)->not->toBeNull();
+    expect($whatsapp->recipient)->toBe('081299998888');
+});
+
+test('notify prioritizes school phone_number over account phone when both are filled', function () {
+    config(['waha.admin_cv_phone' => '08111222333']);
+    $school = School::factory()->create(['phone_number' => '081234567890', 'email' => 'sekolah@test.com']);
+    User::factory()->school()->create([
+        'school_id' => $school->id,
+        'phone' => '081299998888',
+    ]);
+    $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+    $service = new NotificationService;
+
+    $service->notify($pr, 'delivery_recorded', ['delivery_id' => 1]);
+
+    $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
+    expect($whatsapp)->not->toBeNull();
+    expect($whatsapp->recipient)->toBe('081234567890');
+});

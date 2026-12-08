@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\VerifyEmailIndonesian;
 use Database\Factories\UserFactory;
 use Illuminate\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
@@ -151,6 +152,11 @@ class User extends Authenticatable
     public function resetPassword(string $newPassword): void
     {
         $this->update(['password' => $newPassword]);
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailIndonesian);
     }
 
     public function canManageSchools(): bool

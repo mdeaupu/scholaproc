@@ -78,7 +78,6 @@ class SchoolService
                 $accountData = [
                     'name' => $school->name,
                     'username' => $data['npsn'],
-                    'email' => $data['email'] ?? null,
                     'status' => $data['status'],
                     'role' => 'school',
                 ];
@@ -87,11 +86,11 @@ class SchoolService
                     $accountData['username'] = $data['npsn'];
                 }
 
-                if ($account->email !== $data['email']) {
-                    $accountData['email'] = $data['email'] ?? null;
+                if ($account->email === null && filled($data['email'] ?? null)) {
+                    $accountData['email'] = $data['email'];
                 }
 
-                if (!empty($data['password'])) {
+                if (! empty($data['password'])) {
                     $accountData['password'] = Hash::make($data['password']);
                 }
 
@@ -99,18 +98,18 @@ class SchoolService
                     $accountData['status'] = $data['status'];
                 }
 
-                if (!empty($accountData)) {
+                if (! empty($accountData)) {
                     $account->update($accountData);
                 }
 
                 $account->syncRoles(['school']);
 
             } else {
-                $password = !empty($data['password']) ? $data['password'] : $data['npsn'];
+                $password = ! empty($data['password']) ? $data['password'] : $data['npsn'];
 
-                if (!empty($data['password'])) {
+                if (! empty($data['password'])) {
                     $account = $school->account()->create([
-                        'name' => 'Admin ' . $school->name,
+                        'name' => 'Admin '.$school->name,
                         'username' => $data['npsn'],
                         'email' => $school->email,
                         'password' => Hash::make($password),

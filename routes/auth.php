@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -17,4 +18,14 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Volt::route('confirm-password', 'pages.auth.confirm-password')
         ->name('password.confirm');
+
+    Route::get('verify-email/{id}/{hash}', function (EmailVerificationRequest $request) {
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->route('profile')->with('status', 'email-already-verified');
+        }
+
+        $request->fulfill();
+
+        return redirect()->route('profile')->with('status', 'email-verified');
+    })->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
 });

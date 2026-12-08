@@ -551,3 +551,81 @@ test('mengaktifkan kembali sekolah nonaktif langsung menyinkronkan status akun t
     expect($school->fresh()->status)->toBe('active')
         ->and($admin->fresh()->status)->toBe('active');
 });
+
+test('mengupdate sekolah tidak menimpa email akun operator yang sudah diisi', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+    $school = School::factory()->create([
+        'npsn' => '11112222',
+        'name' => 'SMA Asli',
+        'email' => 'sekolah@example.com',
+    ]);
+
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '11112222',
+        'email' => 'pic@example.com',
+        'email_verified_at' => now(),
+    ]);
+
+    actingAs($superadmin);
+
+    Livewire::test(SchoolForm::class, ['school' => $school])
+        ->set('name', 'SMA Diubah')
+        ->set('email', 'sekolah-baru@example.com')
+        ->set('address', 'Jl. Baru')
+        ->set('phone_number', '123')
+        ->set('status', 'active')
+        ->set('kop_pusat', 'Kop')
+        ->set('kop_provinsi', 'Prov')
+        ->set('password', '')
+        ->call('save')
+        ->assertRedirect(route('schools.index'));
+
+    $this->assertDatabaseHas('schools', [
+        'id' => $school->id,
+        'email' => 'sekolah-baru@example.com',
+    ]);
+    $this->assertSame('pic@example.com', $admin->fresh()->email);
+    $this->assertNotNull($admin->fresh()->email_verified_at);
+});
+
+test('mengupdate sekolah mengisi email akun operator bila belum ada dan email_verified_at tetap null', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+    $school = School::factory()->create([
+        'npsn' => '33334444',
+        'name' => 'SMA Tanpa PIC',
+        'email' => 'sekolah@example.com',
+    ]);
+
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '33334444',
+        'email' => null,
+        'email_verified_at' => null,
+    ]);
+
+    actingAs($superadmin);
+
+    Livewire::test(SchoolForm::class, ['school' => $school])
+        ->set('name', 'SMA Diubah')
+        ->set('email', 'sekolah-baru@example.com')
+        ->set('address', 'Jl. Baru')
+        ->set('phone_number', '123')
+        ->set('status', 'active')
+        ->set('kop_pusat', 'Kop')
+        ->set('kop_provinsi', 'Prov')
+        ->set('password', '')
+        ->call('save')
+        ->assertRedirect(route('schools.index'));
+
+    $this->assertSame('sekolah-baru@example.com', $admin->fresh()->email);
+    $this->assertNull($admin->fresh()->email_verified_at);
+});

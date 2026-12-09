@@ -210,7 +210,7 @@ new class extends Component
 
 @php
     $user = auth()->user();
-    $identity = $user?->isSchool() && $user->school?->name ? $user->school->name : $user->name ?? '';
+    $identity = $user->name ?? '';
     $initials = collect(explode(' ', trim($identity)))
         ->filter()
         ->take(2)

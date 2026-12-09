@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\School;
 use App\Models\User;
 use Livewire\Volt\Volt;
 
@@ -65,6 +66,23 @@ test('navigation menu can be rendered', function () {
     $response
         ->assertOk()
         ->assertSeeVolt('layout.navigation');
+});
+
+test('kartu navigasi menampilkan nama pengguna bukan nama sekolah untuk role school', function () {
+    $school = School::factory()->create(['name' => 'Sekolah Contoh']);
+    $user = User::factory()->school()->create([
+        'school_id' => $school->id,
+        'name' => 'Budi Santoso',
+    ]);
+
+    $this->actingAs($user);
+
+    $response = $this->followingRedirects()->get('/dashboard');
+
+    $response
+        ->assertOk()
+        ->assertSee($user->name)
+        ->assertDontSee($school->name);
 });
 
 test('admin sidebar does not expose subsidiary management', function () {

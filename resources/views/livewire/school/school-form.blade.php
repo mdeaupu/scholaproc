@@ -96,6 +96,9 @@
                             </div>
                         </div>
                     @endif
+                    <x-mary-input label="Nama Pengguna / Operator Sekolah" wire:model="account_name"
+                        placeholder="Contoh: Budi Santoso" :required="true"
+                        hint="Nama akun login operator sekolah. Mengubah nama ini tidak akan mengubah Nama Sekolah, dan sebaliknya." />
                     <x-mary-input label="Password Admin" wire:model="password" type="password" icon="o-key"
                         :required="!$isEdit" :hint="$isEdit
                             ? 'Kosongkan jika tidak ingin mengubah/reset password akun admin sekolah. Username mengikuti NPSN.'

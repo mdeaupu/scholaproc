@@ -126,7 +126,12 @@ class SubsidiaryForm extends Component
     protected function rules(): array
     {
         return [
-            'name' => 'required|string|max:255',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('subsidiaries', 'name')->ignore($this->subsidiary?->id),
+            ],
             'npwp' => [
                 'required',
                 'string',

@@ -50,7 +50,7 @@ test('superadmin dapat mengelola aturan pajak', function () {
 
     Livewire::test(TaxRuleIndex::class)
         ->assertStatus(200)
-        ->assertSee('Manajemen Aturan Pajak')
+        ->assertSee('Aturan Pajak')
         ->assertSee('Tambah Aturan Pajak')
         ->assertSee('Kelengkapan Aturan Wajib (PPN · PPh 22 · PPh 23)');
 
@@ -169,7 +169,7 @@ test('aturan pajak dapat dinonaktifkan dan diaktifkan kembali', function () {
         ->and($inactive->verified_at)->toBeNull();
 });
 
-test('aturan pajak aktif dapat diedit dan aturan apa pun dapat dihapus', function () {
+test('aturan pajak aktif tidak dapat dihapus, hanya nonaktif yang dapat dihapus', function () {
     $creator = User::factory()->superAdmin()->create();
     $active = activeTaxRule(['name' => 'PPN aktif']);
 
@@ -179,9 +179,11 @@ test('aturan pajak aktif dapat diedit dan aturan apa pun dapat dihapus', functio
         ->assertSet('modal', true)
         ->assertSet('is_active', true);
 
+    // Aturan aktif tidak dapat dihapus
     Livewire::test(TaxRuleIndex::class)->call('delete', $active->id);
-    $this->assertSoftDeleted('tax_rules', ['id' => $active->id]);
+    $this->assertNotSoftDeleted('tax_rules', ['id' => $active->id]);
 
+    // Aturan nonaktif dapat dihapus
     $inactive = createInactiveTaxRule(['name' => 'PPN nonaktif dihapus']);
     Livewire::test(TaxRuleIndex::class)->call('delete', $inactive->id);
     $this->assertSoftDeleted('tax_rules', ['id' => $inactive->id]);

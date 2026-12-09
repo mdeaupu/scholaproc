@@ -32,7 +32,7 @@ class SchoolService
             $school->fundingSources()->sync($data['funding_source_ids'] ?? []);
 
             $account = $school->account()->create([
-                'name' => $school->name,
+                'name' => $data['account_name'] ?? $data['principal_name'] ?? $school->name,
                 'username' => $data['npsn'],
                 'email' => $school->email,
                 'password' => Hash::make($data['password']),
@@ -76,11 +76,14 @@ class SchoolService
 
             if ($account) {
                 $accountData = [
-                    'name' => $school->name,
                     'username' => $data['npsn'],
                     'status' => $data['status'],
                     'role' => 'school',
                 ];
+
+                if (filled($data['account_name'] ?? null)) {
+                    $accountData['name'] = $data['account_name'];
+                }
 
                 if ($account->username !== $data['npsn']) {
                     $accountData['username'] = $data['npsn'];
@@ -109,7 +112,7 @@ class SchoolService
 
                 if (! empty($data['password'])) {
                     $account = $school->account()->create([
-                        'name' => 'Admin '.$school->name,
+                        'name' => $data['account_name'] ?? 'Admin '.$school->name,
                         'username' => $data['npsn'],
                         'email' => $school->email,
                         'password' => Hash::make($password),

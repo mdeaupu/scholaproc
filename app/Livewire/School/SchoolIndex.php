@@ -73,7 +73,10 @@ class SchoolIndex extends Component
                 $query->where(function ($q) {
                     $q->where('name', 'like', '%'.$this->search.'%')
                         ->orWhere('npsn', 'like', '%'.$this->search.'%')
-                        ->orWhere('address', 'like', '%'.$this->search.'%');
+                        ->orWhere('address', 'like', '%'.$this->search.'%')
+                        ->orWhereHas('account', function ($userQuery) {
+                            $userQuery->where('name', 'like', '%'.$this->search.'%');
+                        });
                 });
             })
             ->when($this->filterStatus, function ($query) {
@@ -98,6 +101,7 @@ class SchoolIndex extends Component
         $headers = [
             ['key' => 'no', 'label' => 'No.', 'class' => 'w-12 text-center hidden md:table-cell', 'sortable' => false],
             ['key' => 'name', 'label' => 'Nama Sekolah'],
+            ['key' => 'account_name', 'label' => 'Nama Pengguna / Operator', 'class' => 'hidden md:table-cell'],
             ['key' => 'npsn', 'label' => 'NPSN', 'class' => 'w-28 hidden md:table-cell'],
             ['key' => 'address', 'label' => 'Alamat', 'class' => 'hidden md:table-cell'],
             ['key' => 'status', 'label' => 'Status', 'class' => 'w-24'],
@@ -139,6 +143,22 @@ class SchoolIndex extends Component
 
         if ($this->targetSchoolId) {
             $school = School::with('account')->findOrFail($this->targetSchoolId);
+
+            if ($school->account && $school->account->id === auth()->id()) {
+                $this->error('Anda tidak dapat menghapus sekolah yang terkait dengan akun Anda sendiri.');
+                $this->confirmingDestroy = false;
+                $this->targetSchoolId = null;
+
+                return;
+            }
+
+            if ($school->procurementRequests()->exists()) {
+                $this->error('Sekolah tidak dapat dihapus karena sudah memiliki riwayat pengajuan pengadaan.');
+                $this->confirmingDestroy = false;
+                $this->targetSchoolId = null;
+
+                return;
+            }
 
             DB::transaction(function () use ($school) {
                 $school->delete();

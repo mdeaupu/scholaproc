@@ -204,6 +204,8 @@ class AdminIndex extends Component
         $user = $this->findManagedUser($this->targetAdminId);
         Gate::authorize('delete', $user);
 
+        abort_if($user->id === auth()->id(), 403, 'Anda tidak dapat menghapus akun sendiri.');
+
         activity('admin')
             ->causedBy(auth()->user())
             ->performedOn($user)

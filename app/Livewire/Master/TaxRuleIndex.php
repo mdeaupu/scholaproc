@@ -236,6 +236,12 @@ class TaxRuleIndex extends Component
     {
         $this->authorizeSuperAdmin();
 
+        if ($taxRule->status === TaxRule::STATUS_ACTIVE) {
+            $this->error('Aturan pajak yang masih aktif tidak dapat dihapus. Nonaktifkan terlebih dahulu sebelum menghapus.');
+
+            return;
+        }
+
         $taxRule->delete();
         $this->success('Aturan pajak berhasil dihapus.');
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\School\SchoolIndex;
+use App\Models\ProcurementRequest;
 use App\Models\School;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,17 +57,31 @@ test('superadmin dapat membuka modal detail sekolah', function () {
 
 test('superadmin dapat mencari sekolah berdasarkan nama ataupun npsn', function () {
     $school1 = School::factory()->create(['name' => 'SMAN 1 Cianjur', 'npsn' => '10101010']);
+    User::factory()->create([
+        'school_id' => $school1->id,
+        'role' => 'school',
+        'username' => '10101010',
+        'name' => 'Operator Cianjur',
+    ]);
     $school2 = School::factory()->create(['name' => 'SMKN 2 Bandung', 'npsn' => '20202020']);
+    User::factory()->create([
+        'school_id' => $school2->id,
+        'role' => 'school',
+        'username' => '20202020',
+        'name' => 'Operator Bandung',
+    ]);
     $superadmin = User::factory()->create(['role' => 'superadmin']);
 
     Livewire::actingAs($superadmin)
         ->test(SchoolIndex::class)
         ->set('search', 'Cianjur')
         ->assertSee($school1->name)
+        ->assertSee('Operator Cianjur')
         ->assertDontSee($school2->name)
-        ->set('search', '20202020')
-        ->assertSee($school2->name)
-        ->assertDontSee($school1->name);
+        ->assertDontSee('Operator Bandung')
+        ->set('search', 'Operator')
+        ->assertSee('Operator Cianjur')
+        ->assertSee('Operator Bandung');
 });
 
 test('superadmin dapat memicu kemunculan modal detail statistik sekolah', function () {
@@ -99,6 +114,27 @@ test('superadmin dapat menghapus sekolah melalui alur konfirmasi modal (Soft Del
 
     assertSoftDeleted($school);
     expect($account->fresh()->status)->toBe('suspended');
+});
+
+test('sekolah yang sudah memiliki procurement_requests tidak dapat dihapus', function () {
+    $school = School::factory()->create(['name' => 'Sekolah Dengan Transaksi']);
+    ProcurementRequest::factory()->create(['school_id' => $school->id]);
+    $account = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => $school->npsn,
+        'status' => 'active',
+    ]);
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+    Livewire::actingAs($superadmin)
+        ->test(SchoolIndex::class)
+        ->call('confirmDestroy', $school->id, $school->name)
+        ->call('destroy')
+        ->assertSet('confirmingDestroy', false);
+
+    $this->assertNotSoftDeleted('schools', ['id' => $school->id]);
+    expect($account->fresh()->status)->toBe('active');
 });
 
 test('menu aksi sekolah hanya menyediakan detail, edit data, dan hapus', function () {

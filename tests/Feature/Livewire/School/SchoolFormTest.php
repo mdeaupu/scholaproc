@@ -28,6 +28,7 @@ test('superadmin dapat mendaftarkan sekolah baru sekaligus data kop surat dan ad
     Livewire::test(SchoolForm::class)
         ->set('npsn', '12345678')
         ->set('name', 'SMA Bina Bangsa')
+        ->set('account_name', 'Admin SMA Bina Bangsa')
         ->set('address', 'Jl. Merdeka No. 45')
         ->set('postal_code', '43251')
         ->set('phone_number', '0263998877')
@@ -71,11 +72,13 @@ test('aturan validasi form diterapkan dengan benar saat pendaftaran', function (
     Livewire::test(SchoolForm::class)
         ->set('npsn', 'tulisan-bukan-angka')
         ->set('name', '')
+        ->set('account_name', '')
         ->set('password', 'short')
         ->call('save')
         ->assertHasErrors([
             'npsn' => 'numeric',
             'name' => 'required',
+            'account_name' => 'required',
             'password' => 'min',
         ]);
 });
@@ -88,6 +91,7 @@ test('password wajib diisi saat create', function () {
     Livewire::test(SchoolForm::class)
         ->set('npsn', '12345678')
         ->set('name', 'SMA Test')
+        ->set('account_name', 'Admin SMA Test')
         ->set('address', 'Jl. Test')
         ->set('phone_number', '123')
         ->set('kop_pusat', 'Kop')
@@ -105,6 +109,7 @@ test('validasi gagal menampilkan toast error agar pengguna tahu form belum lengk
     Livewire::test(SchoolForm::class)
         ->set('npsn', '12345678')
         ->set('name', 'SMA Test')
+        ->set('account_name', 'Admin SMA Test')
         ->set('address', 'Jl. Test')
         ->set('phone_number', '0263123456')
         ->set('status', 'active')
@@ -238,6 +243,7 @@ test('update sekolah yang tidak memiliki admin akan membuat admin jika password 
     Livewire::test(SchoolForm::class, ['school' => $school])
         ->set('npsn', '44444444')
         ->set('name', 'Sekolah Tanpa Admin')
+        ->set('account_name', 'Admin Sekolah Tanpa Admin')
         ->set('address', 'Jl. Baru')
         ->set('phone_number', '123')
         ->set('kop_pusat', 'Kop')
@@ -269,6 +275,7 @@ test('update sekolah tanpa admin dan password kosong tidak membuat admin', funct
     Livewire::test(SchoolForm::class, ['school' => $school])
         ->set('npsn', '55555555')
         ->set('name', 'Sekolah Tanpa Admin 2')
+        ->set('account_name', 'Admin Sekolah Tanpa Admin 2')
         ->set('address', 'Jl. Baru')
         ->set('phone_number', '123')
         ->set('kop_pusat', 'Kop')
@@ -335,6 +342,7 @@ test('superadmin dapat menyimpan kepala sekolah beserta pembatasan sumber dana',
     Livewire::test(SchoolForm::class)
         ->set('npsn', '99998888')
         ->set('name', 'SMA Kepala Terang')
+        ->set('account_name', 'Admin SMA Kepala Terang')
         ->set('address', 'Jl. Kenanga No. 9')
         ->set('phone_number', '0263111222')
         ->set('principal_name', 'Dra. Siti Aminah, M.Pd.')
@@ -369,6 +377,7 @@ test('update sekolah menyinkronkan sumber dana lama dan dapat dikosongkan', func
         ->assertSet('funding_source_ids', [$fsA->id, $fsB->id])
         ->set('npsn', '77777777')
         ->set('name', 'SMA Sinkron')
+        ->set('account_name', 'Admin SMA Sinkron')
         ->set('address', 'Jl. Sinkron')
         ->set('phone_number', '123')
         ->set('kop_pusat', 'Kop')
@@ -390,6 +399,7 @@ test('sumber dana tidak valid memicu error validasi', function () {
     Livewire::test(SchoolForm::class)
         ->set('npsn', '12121212')
         ->set('name', 'SMA Validasi')
+        ->set('account_name', 'Admin SMA Validasi')
         ->set('address', 'Jl. Validasi')
         ->set('phone_number', '123')
         ->set('funding_source_ids', [999999])
@@ -410,6 +420,7 @@ test('sumber dana nonaktif ditolak saat menyimpan sekolah', function () {
     Livewire::test(SchoolForm::class)
         ->set('npsn', '12121212')
         ->set('name', 'SMA Validasi')
+        ->set('account_name', 'Admin SMA Validasi')
         ->set('address', 'Jl. Validasi')
         ->set('phone_number', '123')
         ->set('funding_source_ids', [$inactiveFundingSource->id])
@@ -439,6 +450,7 @@ test('mengedit sekolah tidak mengubah dokumen final yang sudah digenerate', func
     Livewire::test(SchoolForm::class, ['school' => $school])
         ->set('npsn', '88881111')
         ->set('name', 'SMA Nama Baru Setelah PO Terbit')
+        ->set('account_name', 'Admin SMA Dokumen Tetap')
         ->set('address', 'Jl. Diubah No. 1')
         ->set('phone_number', '0263999999')
         ->set('kop_pusat', 'Kop Baru Setelah PO')
@@ -628,4 +640,70 @@ test('mengupdate sekolah mengisi email akun operator bila belum ada dan email_ve
 
     $this->assertSame('sekolah-baru@example.com', $admin->fresh()->email);
     $this->assertNull($admin->fresh()->email_verified_at);
+});
+
+test('mengubah nama sekolah tanpa mengubah nama pengguna tidak menimpa users.name', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+    $school = School::factory()->create([
+        'npsn' => '77770001',
+        'name' => 'Nama Sekolah Lama',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '77770001',
+        'name' => 'Budi Santoso',
+    ]);
+
+    actingAs($superadmin);
+
+    Livewire::test(SchoolForm::class, ['school' => $school])
+        ->set('npsn', '77770001')
+        ->set('name', 'Nama Sekolah Baru')
+        ->set('account_name', 'Budi Santoso')
+        ->set('address', 'Jl. Baru')
+        ->set('phone_number', '123')
+        ->set('kop_pusat', 'Kop')
+        ->set('kop_provinsi', 'Prov')
+        ->set('password', '')
+        ->call('save')
+        ->assertRedirect(route('schools.index'));
+
+    expect($school->fresh()->name)->toBe('Nama Sekolah Baru')
+        ->and($admin->fresh()->name)->toBe('Budi Santoso');
+});
+
+test('mengubah nama sekolah dan nama pengguna secara terpisah menyimpan masing-masing kolom', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+    $school = School::factory()->create([
+        'npsn' => '77770002',
+        'name' => 'Sekolah A',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '77770002',
+        'name' => 'Operator Lama',
+    ]);
+
+    actingAs($superadmin);
+
+    Livewire::test(SchoolForm::class, ['school' => $school])
+        ->set('npsn', '77770002')
+        ->set('name', 'Sekolah B')
+        ->set('account_name', 'Operator Baru')
+        ->set('address', 'Jl. Baru')
+        ->set('phone_number', '123')
+        ->set('kop_pusat', 'Kop')
+        ->set('kop_provinsi', 'Prov')
+        ->set('password', '')
+        ->call('save')
+        ->assertRedirect(route('schools.index'));
+
+    expect($school->fresh()->name)->toBe('Sekolah B')
+        ->and($admin->fresh()->name)->toBe('Operator Baru');
 });

@@ -71,6 +71,10 @@
                         title="{{ $school->name }}">{{ $school->name }}</span>
                 </button>
             @endscope
+            @scope('cell_account_name', $school)
+                <span class="text-sm text-gray-600 truncate"
+                    title="{{ optional($school->account)->name ?? '-' }}">{{ optional($school->account)->name ?? '-' }}</span>
+            @endscope
             @scope('cell_npsn', $school)
                 <span class="font-mono text-sm font-semibold text-gray-700">{{ $school->npsn }}</span>
             @endscope
@@ -232,6 +236,10 @@
                                 <span class="text-gray-500 font-medium shrink-0">Username</span>
                                 <span
                                     class="font-mono font-bold text-right break-words">{{ $selectedSchool->account->username }}</span>
+                            </div>
+                            <div class="flex items-start justify-between gap-4">
+                                <span class="text-gray-500 font-medium shrink-0">Nama Pengguna</span>
+                                <span class="text-right break-words">{{ $selectedSchool->account->name ?? '-' }}</span>
                             </div>
                             <div class="flex items-start justify-between gap-4">
                                 <span class="text-gray-500 font-medium shrink-0">Email</span>

@@ -23,6 +23,8 @@ class SchoolForm extends Component
 
     public string $name = '';
 
+    public ?string $account_name = null;
+
     public string $address = '';
 
     public ?string $postal_code = null;
@@ -59,6 +61,8 @@ class SchoolForm extends Component
 
             $this->fill($school->toArray());
 
+            $this->account_name = $school->account?->name ?? '';
+
             if ($school->setting) {
                 $this->kop_pusat = $school->setting->kop_pusat;
                 $this->kop_provinsi = $school->setting->kop_provinsi;
@@ -73,11 +77,22 @@ class SchoolForm extends Component
     {
         $rules = [
             'npsn' => 'required|numeric|digits:8|unique:schools,npsn,'.($this->school->id ?? 'NULL'),
-            'name' => 'required|string|max:255',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('schools', 'name')->ignore($this->school->id ?? 'NULL'),
+            ],
+            'account_name' => 'required|string|max:255',
             'address' => 'required|string',
             'postal_code' => 'nullable|string|max:10',
             'phone_number' => 'required|string|max:20',
-            'email' => 'nullable|email|max:255',
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+                Rule::unique('schools', 'email')->ignore($this->school->id ?? 'NULL'),
+            ],
             'principal_name' => 'nullable|string|max:255',
             'principal_nip' => 'nullable|string|max:30',
             'funding_source_ids' => 'array',
@@ -168,6 +183,7 @@ class SchoolForm extends Component
         $data = [
             'npsn' => $this->npsn,
             'name' => $this->name,
+            'account_name' => $this->account_name,
             'address' => $this->address,
             'postal_code' => $this->postal_code,
             'phone_number' => $this->phone_number,

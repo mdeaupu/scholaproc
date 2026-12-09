@@ -7,6 +7,7 @@ use App\Models\ProcurementRequest;
 use App\Models\Subsidiary;
 use App\Models\User;
 use Exception;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Mary\Traits\Toast;
 
@@ -155,6 +156,16 @@ class ProcurementReviewPanel extends Component
         ]);
 
         $subsidiary = Subsidiary::query()->findOrFail($this->subsidiaryId);
+
+        // Pencegahan dini: periksa ketersediaan berkas kop surat Anak Perusahaan
+        // sebelum Admin melanjutkan ke tahap negosiasi.
+        $letterheadPath = $subsidiary->letterhead_path ?? null;
+        $letterheadReady = is_string($letterheadPath) && $letterheadPath !== ''
+            && Storage::disk('public')->exists($letterheadPath);
+
+        if (! $letterheadReady) {
+            $this->warning('Kop surat Anak Perusahaan '.$subsidiary->name.' belum tersedia. Silakan unggah berkas kop surat pada menu Anak Perusahaan sebelum melanjutkan ke tahap negosiasi.');
+        }
 
         try {
             if ($this->procurementRequest->officialDocuments()->whereNotNull('issued_at')->exists()) {

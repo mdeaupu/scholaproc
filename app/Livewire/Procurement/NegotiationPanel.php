@@ -7,9 +7,11 @@ use App\Models\ProcurementNegotiation;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\User;
+use App\Services\DocumentGenerationService;
 use Exception;
 use Illuminate\Support\Collection;
 use Livewire\Component;
+use LogicException;
 use Mary\Traits\Toast;
 
 class NegotiationPanel extends Component
@@ -159,8 +161,17 @@ class NegotiationPanel extends Component
 
             if ($this->procurementRequest->status === ProcurementRequest::STATUS_PRICE_AGREED) {
                 $this->dispatch('procurement-request-updated');
+
+                // Terbitkan dokumen hasil negosiasi secara otomatis (non-blokir).
+                // Gagalnya berkas kop surat tidak boleh membatalkan persetujuan item terakhir.
+                try {
+                    app(DocumentGenerationService::class)->issue($this->procurementRequest, 'negotiation', $user);
+                } catch (LogicException $e) {
+                    $this->warning('Semua harga telah disepakati. Dokumen hasil negosiasi gagal diterbitkan secara otomatis: '.$e->getMessage().'. Buka tab Dokumen untuk menerbitkan dokumen setelah melengkapi berkas kop surat Anak Perusahaan.');
+                }
+
                 if (auth()->user()->isSchool()) {
-                    $this->success('Semua harga telah disepakati. Buka tab Dokumen, konfirmasi Kepala Sekolah, lengkapi Pemeriksa Barang, lalu terbitkan Surat Pesanan.');
+                    $this->success('Semua harga telah disepakati. Konfirmasi Kepala Sekolah, lengkapi Pemeriksa Barang, lalu terbitkan Surat Pesanan.');
                 } else {
                     $this->success('Semua harga telah disepakati. Menunggu Sekolah menerbitkan Surat Pesanan sebelum pemrosesan pengiriman dimulai.');
                 }

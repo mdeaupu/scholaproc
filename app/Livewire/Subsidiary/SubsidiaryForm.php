@@ -52,6 +52,8 @@ class SubsidiaryForm extends Component
 
     public $letterheadFile = null;
 
+    public bool $removeExistingLetterhead = false;
+
     public string $status = Subsidiary::STATUS_ACTIVE;
 
     public bool $confirmingStatusDeactivation = false;
@@ -145,8 +147,8 @@ class SubsidiaryForm extends Component
             'commissioner_nik' => 'nullable|string|size:16',
             'commissioner_address' => 'nullable|string',
             'letterheadFile' => [
-                $this->isEdit && $this->subsidiary?->letterhead_path ? 'nullable' : 'required',
-                'image',
+                'nullable',
+                'file',
                 'mimes:jpg,jpeg,png',
                 'max:4096',
             ],
@@ -162,7 +164,11 @@ class SubsidiaryForm extends Component
         $letterheadFile = $validated['letterheadFile'] ?? null;
         unset($validated['letterheadFile']);
 
-        if ($letterheadFile) {
+        if ($this->removeExistingLetterhead && $this->subsidiary?->letterhead_path) {
+            Storage::disk('public')->delete($this->subsidiary->letterhead_path);
+            $validated['letterhead_path'] = null;
+            $this->removeExistingLetterhead = false;
+        } elseif ($letterheadFile) {
             $validated['letterhead_path'] = $letterheadFile->storeAs(
                 'subsidiary-letterheads',
                 Str::uuid().'.'.$letterheadFile->extension(),
@@ -181,6 +187,47 @@ class SubsidiaryForm extends Component
         $this->success($message);
 
         return $this->redirectRoute('superadmin.subsidiaries.index', navigate: true);
+    }
+
+    public function removeLetterhead(): void
+    {
+        if ($this->letterheadFile) {
+            $this->letterheadFile = null;
+            $this->removeExistingLetterhead = false;
+
+            return;
+        }
+
+        if ($this->isEdit && $this->subsidiary?->letterhead_path) {
+            $this->removeExistingLetterhead = true;
+        }
+    }
+
+    public function getExistingLetterheadPathProperty(): ?string
+    {
+        return $this->subsidiary?->letterhead_path ?? null;
+    }
+
+    public function getLetterheadPreviewSrcProperty(): ?string
+    {
+        if ($this->letterheadFile) {
+            return $this->letterheadFile->temporaryUrl();
+        }
+
+        if (! $this->removeExistingLetterhead && $this->existingLetterheadPath) {
+            $disk = Storage::disk('public');
+
+            if ($disk->exists($this->existingLetterheadPath)) {
+                $contents = $disk->get($this->existingLetterheadPath);
+                $mimeType = $disk->mimeType($this->existingLetterheadPath);
+
+                if ($contents !== '' && in_array($mimeType, ['image/jpeg', 'image/png'], true)) {
+                    return 'data:'.$mimeType.';base64,'.base64_encode($contents);
+                }
+            }
+        }
+
+        return null;
     }
 
     public function confirmDeactivate(): void

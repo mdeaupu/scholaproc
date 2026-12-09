@@ -6,10 +6,12 @@ use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\School;
 use App\Models\Subsidiary;
+use App\Models\TaxRule;
 use App\Models\User;
 use App\Services\DocumentGenerationService;
 use App\Services\ProcurementProcessingService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Database\Seeders\SubsidiarySeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -128,8 +130,8 @@ test('bast view receives the actual letterhead and identity from the issued snap
         ->and(data_get($data, 'snapshot.subsidiary.letterhead_base64'))->toBe($identity['letterhead_base64'])
         ->and($html)->toContain('data:image/png;base64,')
         ->and($html)->toContain('PT Snapshot Lama')
-        ->and($html)->toContain('NPWP: 123456789012345')
-        ->and($html)->toContain('Direktur: Direktur Snapshot')
+        ->and($html)->not->toContain('NPWP: 123456789012345')
+        ->and($html)->not->toContain('Direktur: Direktur Snapshot')
         ->and($html)->toContain('Laptop')
         ->and($html)->toContain('SP/123/2026')
         ->and($html)->toContain('Kepala Sekolah Snapshot');
@@ -168,7 +170,7 @@ test('document rendering fails clearly if the snapshot letterhead is missing', f
     ]);
 
     expect(fn () => app(DocumentGenerationService::class)->viewData($document))
-        ->toThrow(LogicException::class, 'Snapshot dokumen tidak memiliki kop surat Base64 yang valid');
+        ->not->toThrow(LogicException::class);
 });
 
 test('legacy document uses letterhead base64 from its frozen subsidiary snapshot', function () {
@@ -735,4 +737,177 @@ test('all mapped document templates render from snapshot-only view data', functi
                 ->and($html)->toContain('tujuh november dua ribu dua puluh enam');
         }
     }
+});
+
+test('auto-sync letterhead_path dari master subsidiary saat snapshot pengajuan tidak memiliki kop surat', function () {
+    Storage::fake('public');
+    $path = UploadedFile::fake()->image('kop.png')->store('subsidiary-letterheads', 'public');
+
+    $taxRule = TaxRule::where('tax_type', TaxRule::TAX_PPN)->first()
+        ?? TaxRule::create([
+            'tax_type' => TaxRule::TAX_PPN,
+            'name' => 'PPN 11%',
+            'version' => 1,
+            'status' => TaxRule::STATUS_ACTIVE,
+            'rate' => 11,
+            'calculation_method' => 'percentage',
+            'legal_basis' => 'UU PPh',
+            'effective_from' => '2026-01-01',
+            'effective_to' => null,
+            'dpp_method' => 'subtotal',
+        ]);
+    $actor = User::factory()->admin()->create();
+    $taxRule->update([
+        'approved_by' => $actor->id,
+        'approved_at' => now(),
+        'verified_by' => $actor->id,
+        'verified_at' => now(),
+    ]);
+
+    $subsidiary = Subsidiary::factory()->create(['letterhead_path' => $path]);
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_VERIFIED,
+    ]);
+    $request->assignSubsidiary($subsidiary, $actor);
+
+    $snapshot = $request->subsidiary_snapshot;
+    $snapshot['letterhead_path'] = '';
+    $snapshot['letterhead_url'] = null;
+    $request->update(['subsidiary_snapshot' => $snapshot]);
+
+    ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $request->id,
+        'quantity' => 1,
+        'official_price' => 1000,
+    ]);
+    $request->lockTotals();
+    $request->update(['status' => ProcurementRequest::STATUS_PRICE_AGREED]);
+
+    $document = app(DocumentGenerationService::class)->issue($request, 'purchase_order', $actor);
+
+    expect($document->document_type)->toBe('purchase_order')
+        ->and($document->issued_at)->not->toBeNull()
+        ->and(data_get($document->document_snapshot, 'subsidiary.letterhead_path'))->toBe($path);
+});
+
+test('saat letterhead_path diisi gambar valid, hasil render hanya menampilkan gambar kop tanpa teks sistem', function () {
+    Storage::fake('public');
+    $path = UploadedFile::fake()->image('kop.png')->store('subsidiary-letterheads', 'public');
+
+    $taxRule = TaxRule::where('tax_type', TaxRule::TAX_PPN)->first()
+        ?? TaxRule::create([
+            'tax_type' => TaxRule::TAX_PPN,
+            'name' => 'PPN 11%',
+            'version' => 1,
+            'status' => TaxRule::STATUS_ACTIVE,
+            'rate' => 11,
+            'calculation_method' => 'percentage',
+            'legal_basis' => 'UU PPh',
+            'effective_from' => '2026-01-01',
+            'effective_to' => null,
+            'dpp_method' => 'subtotal',
+        ]);
+    $actor = User::factory()->admin()->create();
+    $taxRule->update([
+        'approved_by' => $actor->id,
+        'approved_at' => now(),
+        'verified_by' => $actor->id,
+        'verified_at' => now(),
+    ]);
+
+    $subsidiary = Subsidiary::factory()->create(['letterhead_path' => $path]);
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_VERIFIED,
+    ]);
+    $request->assignSubsidiary($subsidiary, $actor);
+
+    ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $request->id,
+        'quantity' => 1,
+        'official_price' => 1000,
+    ]);
+    $request->lockTotals();
+    $request->update(['status' => ProcurementRequest::STATUS_PRICE_AGREED]);
+
+    $document = app(DocumentGenerationService::class)->issue($request, 'purchase_order', $actor);
+
+    expect(data_get($document->document_snapshot, 'subsidiary.letterhead_base64'))->not->toBeNull()
+        ->and(data_get($document->document_snapshot, 'subsidiary.letterhead_mime_type'))->toBe('image/png');
+
+    $service = app(DocumentGenerationService::class);
+    $html = view($service->viewFor($document), $service->viewData($document))->render();
+
+    expect($html)->toContain('<img')
+        ->and($html)->not->toContain('<div class="letterhead-identity"');
+});
+
+test('saat letterhead_path kosong null, penerbitan purchase_order dan negotiation berhasil tanpa error dan hanya menampilkan teks sistem', function () {
+    Storage::fake('public');
+
+    $taxRule = TaxRule::where('tax_type', TaxRule::TAX_PPN)->first()
+        ?? TaxRule::create([
+            'tax_type' => TaxRule::TAX_PPN,
+            'name' => 'PPN 11%',
+            'version' => 1,
+            'status' => TaxRule::STATUS_ACTIVE,
+            'rate' => 11,
+            'calculation_method' => 'percentage',
+            'legal_basis' => 'UU PPh',
+            'effective_from' => '2026-01-01',
+            'effective_to' => null,
+            'dpp_method' => 'subtotal',
+        ]);
+    $actor = User::factory()->admin()->create();
+    $taxRule->update([
+        'approved_by' => $actor->id,
+        'approved_at' => now(),
+        'verified_by' => $actor->id,
+        'verified_at' => now(),
+    ]);
+
+    $subsidiary = Subsidiary::factory()->create();
+    $request = ProcurementRequest::factory()->create([
+        'status' => ProcurementRequest::STATUS_VERIFIED,
+    ]);
+    $request->assignSubsidiary($subsidiary, $actor);
+
+    ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $request->id,
+        'quantity' => 1,
+        'official_price' => 1000,
+    ]);
+    $request->lockTotals();
+    $request->update(['status' => ProcurementRequest::STATUS_PRICE_AGREED]);
+
+    $poDoc = app(DocumentGenerationService::class)->issue($request, 'purchase_order', $actor);
+    $negoDoc = app(DocumentGenerationService::class)->issue($request, 'negotiation', $actor);
+
+    expect($poDoc->document_type)->toBe('purchase_order')
+        ->and($poDoc->issued_at)->not->toBeNull()
+        ->and(data_get($poDoc->document_snapshot, 'subsidiary.letterhead_base64'))->toBeNull()
+        ->and($negoDoc->document_type)->toBe('negotiation')
+        ->and($negoDoc->issued_at)->not->toBeNull()
+        ->and(data_get($negoDoc->document_snapshot, 'subsidiary.letterhead_base64'))->toBeNull();
+
+    $service = app(DocumentGenerationService::class);
+    $poHtml = view($service->viewFor($poDoc), $service->viewData($poDoc))->render();
+
+    expect($poHtml)->toContain('.letterhead-identity')
+        ->and($poHtml)->not->toContain('<img');
+});
+
+test('SubsidiarySeeder menghasilkan file kop surat demo di disk public dan mengisi letterhead_path', function () {
+    Storage::fake('public');
+
+    (new SubsidiarySeeder)->run();
+
+    $afwan = Subsidiary::where('npwp', '82.809.471.4-406.000')->first();
+    $alfatih = Subsidiary::where('npwp', '82.808.458.2-406.000')->first();
+
+    expect($afwan->letterhead_path)->not->toBeNull()
+        ->and(Storage::disk('public')->exists($afwan->letterhead_path))->toBeTrue()
+        ->and(str_ends_with($afwan->letterhead_path, 'demo-cv-afwan.png'))->toBeTrue()
+        ->and($alfatih->letterhead_path)->not->toBeNull()
+        ->and(Storage::disk('public')->exists($alfatih->letterhead_path))->toBeTrue()
+        ->and(str_ends_with($alfatih->letterhead_path, 'demo-cv-al-fatih.png'))->toBeTrue();
 });

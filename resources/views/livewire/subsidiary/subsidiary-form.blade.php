@@ -112,19 +112,24 @@
                     <p class="text-xs text-gray-500 mb-4">
                         Berkas yang tersimpan akan disertakan pada dokumen resmi dan snapshot transaksi.
                     </p>
-                    @if ($letterheadFile)
-                        <img src="{{ $letterheadFile->temporaryUrl() }}" alt="Pratinjau kop surat"
-                            class="mb-3 max-h-32 w-full object-contain" />
-                    @elseif ($letterheadUrl)
-                        <img src="{{ $letterheadUrl }}" alt="Kop surat tersimpan"
-                            class="mb-3 max-h-32 w-full object-contain" />
+                    @if ($this->letterheadPreviewSrc)
+                        <img src="{{ $this->letterheadPreviewSrc }}" alt="Pratinjau Kop Surat"
+                            class="mb-3 max-h-36 w-full object-contain" />
+                        <x-mary-button label="Hapus Kop Surat" type="button" icon="o-trash"
+                            wire:click="removeLetterhead"
+                            class="btn-sm bg-red-600 hover:bg-red-700 text-white border-none" />
+                    @else
+                        <p class="text-sm text-gray-500 mb-3">
+                            Belum ada gambar kop surat yang diunggah. Sistem menggunakan kop surat
+                            teks bawaan pada dokumen resmi.
+                        </p>
+                        <x-documents.subsidiary-letterhead
+                            :name="$name ?: 'Nama Anak Perusahaan'"
+                            :npwp="$npwp ?: null"
+                            :address="$address"
+                            :phone="$phone"
+                            :email="$email" />
                     @endif
-                    <x-documents.subsidiary-letterhead
-                        :name="$name ?: 'Nama Anak Perusahaan'"
-                        :npwp="$npwp ?: null"
-                        :address="$address"
-                        :phone="$phone"
-                        :email="$email" />
                 </x-mary-card>
 
                 @if ($isEdit && $subsidiary)

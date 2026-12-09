@@ -51,7 +51,7 @@
 
     /* Kop surat */
     .letterhead { margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid #000; }
-    .letterhead-image { display: block; width: 100%; max-height: 110px; }
+    .letterhead-image { display: block; width: 100%; max-height: 110px; object-fit: contain; }
     .letterhead-identity { text-align: center; font-size: 9pt; margin-top: 3px; }
 
     .school-kop {

@@ -93,7 +93,8 @@ class DocumentGenerationService
             if (! $identity) {
                 throw new LogicException('Snapshot identitas Anak Perusahaan tidak tersedia.');
             }
-            $identity = $this->captureLetterheadSnapshot($identity);
+            $identity = $this->syncLetterheadFromMaster($request, $identity);
+            $identity = $this->captureLetterheadSnapshot($identity, $type);
             if (in_array($type, ['bast', 'inspection'], true)) {
                 $purchaseOrder = $request->documents()
                     ->where('document_type', 'purchase_order')
@@ -250,7 +251,13 @@ class DocumentGenerationService
                     $mimeType = $legacyMimeType;
                     data_set($snapshot, 'subsidiary.letterhead_base64', $encodedLetterhead);
                     data_set($snapshot, 'subsidiary.letterhead_mime_type', $mimeType);
+                } else {
+                    data_set($snapshot, 'subsidiary.letterhead_base64', null);
+                    data_set($snapshot, 'subsidiary.letterhead_mime_type', null);
                 }
+            } else {
+                data_set($snapshot, 'subsidiary.letterhead_base64', null);
+                data_set($snapshot, 'subsidiary.letterhead_mime_type', null);
             }
         }
 
@@ -258,11 +265,18 @@ class DocumentGenerationService
             ? base64_decode($encodedLetterhead, true)
             : false;
 
-        if (! is_string($encodedLetterhead)
+        $letterheadPath = data_get($snapshot, 'subsidiary.letterhead_path');
+        $pathAvailable = is_string($letterheadPath) && $letterheadPath !== ''
+            && Storage::disk('public')->exists($letterheadPath);
+
+        $letterheadRequired = ! in_array($document->document_type, ['planning', 'negotiation'], true);
+
+        if ($letterheadRequired && $pathAvailable
+            && (! is_string($encodedLetterhead)
             || ! is_string($decodedLetterhead)
             || $decodedLetterhead === ''
             || ! is_string($mimeType)
-            || ! in_array($mimeType, ['image/jpeg', 'image/png'], true)) {
+            || ! in_array($mimeType, ['image/jpeg', 'image/png'], true))) {
             throw new LogicException('Snapshot dokumen tidak memiliki kop surat Base64 yang valid.');
         }
 
@@ -593,8 +607,34 @@ class DocumentGenerationService
 
     }
 
-    private function captureLetterheadSnapshot(array $identity): array
+    private function syncLetterheadFromMaster(ProcurementRequest $request, array $identity): array
     {
+        $path = $identity['letterhead_path'] ?? null;
+        $disk = Storage::disk('public');
+
+        $pathMissing = ! is_string($path) || $path === '' || ! $disk->exists($path);
+
+        if ($pathMissing && $request->subsidiary) {
+            $masterPath = $request->subsidiary->letterhead_path ?? null;
+            if (is_string($masterPath) && $masterPath !== '' && $disk->exists($masterPath)) {
+                $identity['letterhead_path'] = $masterPath;
+                $identity['letterhead_url'] = $disk->url($masterPath);
+
+                if (is_array($request->subsidiary_snapshot)) {
+                    $snapshot = $request->subsidiary_snapshot;
+                    $snapshot['letterhead_path'] = $masterPath;
+                    $snapshot['letterhead_url'] = $disk->url($masterPath);
+                    $request->subsidiary_snapshot = $snapshot;
+                }
+            }
+        }
+
+        return $identity;
+    }
+
+    private function captureLetterheadSnapshot(array $identity, string $documentType = ''): array
+    {
+        $isLetterheadOptional = in_array($documentType, ['planning', 'negotiation'], true);
         $path = $identity['letterhead_path'] ?? null;
         $disk = Storage::disk('public');
 
@@ -607,10 +647,12 @@ class DocumentGenerationService
             throw new LogicException('Snapshot Anak Perusahaan tidak memiliki nama, NPWP, dan direktur yang lengkap.');
         }
 
-        if (! is_string($path) || $path === '' || ! $disk->exists($path)) {
-            throw new LogicException(
-                'Berkas kop surat tidak tersedia pada snapshot Anak Perusahaan; unggah dan tetapkan ulang identitas sebelum menerbitkan dokumen.'
-            );
+        $pathAvailable = is_string($path) && $path !== '' && $disk->exists($path);
+
+        if (! $pathAvailable) {
+            // Kop surat gambar tidak tersedia: biarkan letterhead_base64/mime_type null
+            // sehingga dokumen otomatis memakai template kop surat teks bawaan sistem.
+            return $identity;
         }
 
         if (! in_array($disk->mimeType($path), ['image/jpeg', 'image/png'], true)) {

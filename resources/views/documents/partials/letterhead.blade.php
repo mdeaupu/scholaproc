@@ -1,25 +1,20 @@
 {{--
     Kop surat PENYEDIA (Anak Perusahaan) dari snapshot transaksi -- bukan dari profil grup.
     Workbook (Faktur/Kuitansi) memakai gambar kop selebar halaman; nama/NPWP/direktur ada di badan dokumen.
-    Opsi: @include('documents.partials.letterhead', ['identity' => true]) menambah satu baris
-    "Nama - NPWP" di bawah kop untuk dokumen yang tidak punya blok identitas pihak (PRD M10/Bagian 8).
-    Bila gambar kop tidak ada di snapshot, jatuh kembali ke teks identitas agar kop tidak kosong.
+    Saling-eksklusif: jika ada gambar kop (Base64), render HANYA  tanpa blok teks identitas di bawahnya
+    (hindari double kop surat). Jika tidak ada gambar, render blok kop surat teks bawaan sistem.
 --}}
 @php
     $kopMime = data_get($snapshot, 'subsidiary.letterhead_mime_type');
     $kopData = data_get($snapshot, 'subsidiary.letterhead_base64');
     $kopName = data_get($snapshot, 'subsidiary.name', '-');
+    $kopHasImage = is_string($kopMime) && $kopMime !== '' && is_string($kopData) && $kopData !== '';
 @endphp
 @include('documents.partials.draft-mark')
 <header class="letterhead">
-    @if ($kopMime && $kopData)
+    @if ($kopHasImage)
         <img class="letterhead-image" src="data:{{ $kopMime }};base64,{{ $kopData }}"
-            alt="Kop surat {{ $kopName }}">
-        @if (!empty($identity))
-            <div class="letterhead-identity">
-                {{ $kopName }} - NPWP: {{ data_get($snapshot, 'subsidiary.npwp', '-') }}
-            </div>
-        @endif
+            alt="Kop Surat {{ $kopName }}">
     @else
         <div class="letterhead-identity" style="font-size: 11pt;">
             <strong>{{ $kopName }}</strong><br>

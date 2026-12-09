@@ -13,7 +13,8 @@
         }
 
         .cover .logo img {
-            width: 110px;
+            width: 95px;
+            height: auto;
             margin-bottom: 12px;
         }
 
@@ -64,6 +65,13 @@
         $rp = fn($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
         $logoMime = data_get($snapshot, 'school.letterhead.logo_mime_type');
         $logoData = data_get($snapshot, 'school.letterhead.logo_base64');
+        if (empty($logoData)) {
+            $logoPath = public_path('images/logo-jabar.png');
+            if (is_file($logoPath)) {
+                $logoMime = 'image/png';
+                $logoData = base64_encode(file_get_contents($logoPath));
+            }
+        }
         $schoolName = data_get($snapshot, 'school.letterhead.sekolah', data_get($snapshot, 'school.name', '-'));
         $address = data_get($snapshot, 'school.letterhead.alamat_lengkap', data_get($snapshot, 'school.address'));
         $city = data_get($snapshot, 'school.city');

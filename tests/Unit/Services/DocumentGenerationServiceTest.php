@@ -5,6 +5,7 @@ use App\Models\ProcurementDocument;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\School;
+use App\Models\SchoolSetting;
 use App\Models\Subsidiary;
 use App\Models\TaxRule;
 use App\Models\User;
@@ -739,6 +740,145 @@ test('all mapped document templates render from snapshot-only view data', functi
     }
 });
 
+test('kop surat sekolah dengan logo Jawa Barat dipakai pada 5 dokumen resmi, invoice tetap pakai kop anak perusahaan, cover menampilkan logo', function () {
+    $schoolLogo = base64_encode('logo-jawa-barat-sekolah');
+    $subsidiaryLogo = base64_encode('kop-anak-perusahaan');
+
+    $snapshot = [
+        'school' => [
+            'name' => 'Sekolah Snapshot',
+            'npsn' => '12345678',
+            'address' => 'Alamat sekolah',
+            'letterhead' => [
+                'pusat' => 'PUSAT',
+                'provinsi' => 'JAWA BARAT',
+                'sub_wilayah' => 'KABUPATEN CONTOH',
+                'sekolah' => 'SEKOLAH CONTOH',
+                'alamat_lengkap' => 'Alamat lengkap Kode Pos: 12345',
+                'kontak' => 'Telp: 0263000000 | Email: sekolah@example.test',
+                'logo_base64' => $schoolLogo,
+                'logo_mime_type' => 'image/png',
+            ],
+            'officials' => [
+                'headmaster' => ['name' => 'Kepala Sekolah', 'nip' => '111'],
+                'inspector' => ['name' => 'Pemeriksa', 'nip' => '222'],
+                'treasurer' => ['name' => 'Bendahara', 'nip' => '333'],
+            ],
+        ],
+        'subsidiary' => [
+            'name' => 'PT Snapshot',
+            'npwp' => '123456789012345',
+            'nib' => 'NIB-1',
+            'director_name' => 'Direktur Snapshot',
+            'director_nik' => '1234567890123456',
+            'address' => 'Alamat penyedia',
+            'letterhead_base64' => $subsidiaryLogo,
+            'letterhead_mime_type' => 'image/png',
+            'legal_documents' => [],
+            'deeds' => [],
+            'business_permits' => [],
+        ],
+        'transaction' => [
+            'budget_year' => '2026',
+            'package_category' => 'Paket Contoh',
+            'funding_source' => 'BOSP',
+            'start_date' => '2026-11-05',
+            'end_date' => '2026-11-10',
+            'target_receipt_date_numeric' => '10-11-2026',
+            'target_receipt_date_words' => 'sepuluh november dua ribu dua puluh enam',
+            'duration' => '6 hari',
+            'status' => 'price_agreed',
+            'subtotal' => 1000,
+            'tax' => ['validated' => true],
+            'tax_breakdown' => ['ppn' => ['rate' => 11, 'amount' => 110]],
+            'grand_total' => 1110,
+            'amount' => 1110,
+            'amount_in_words' => 'Seribu Seratus Sepuluh Rupiah',
+            'items' => [[
+                'item_name' => 'Laptop',
+                'item' => 'Laptop',
+                'specification' => 'RAM 8 GB',
+                'unit' => 'Unit',
+                'quantity' => 1,
+                'ordered_quantity' => 1,
+                'offered_price' => 1200,
+                'offered_amount' => 1200,
+                'negotiated_price' => 1000,
+                'negotiated_amount' => 1000,
+                'estimated_price' => 1200,
+                'official_price' => 1000,
+                'amount' => 1000,
+                'condition' => 'good',
+                'issue_notes' => null,
+            ]],
+        ],
+        'stage' => [
+            'purchase_order' => ['number' => 'SP/1/2026', 'date' => '2026-11-05'],
+            'invoice_number' => 'INV/1/2026',
+            'invoice_date' => '2026-11-06',
+            'subtotal' => 1000,
+            'tax_amount' => 110,
+            'total_amount' => 1110,
+            'received_at' => '2026-11-07',
+            'inspection_date_numeric' => '07-11-2026',
+            'inspection_date_words' => 'tujuh november dua ribu dua puluh enam',
+            'delivered_at' => '2026-11-06',
+            'items' => [[
+                'item' => 'Laptop',
+                'specification' => 'RAM 8 GB',
+                'quantity' => 1,
+                'ordered_quantity' => 1,
+                'condition' => 'good',
+            ]],
+        ],
+        'documents' => ['receipt' => null],
+    ];
+
+    $schoolDocuments = ['planning', 'negotiation', 'purchase_order', 'inspection', 'bast'];
+    foreach ($schoolDocuments as $type) {
+        $document = new ProcurementDocument([
+            'document_type' => $type,
+            'document_number' => 'DOC/1/2026',
+            'document_date' => '2026-11-08',
+            'document_snapshot' => $snapshot,
+            'subsidiary_snapshot' => $snapshot['subsidiary'],
+        ]);
+        $service = app(DocumentGenerationService::class);
+        $html = view($service->viewFor($document), $service->viewData($document))->render();
+
+        expect(trim(strip_tags($html)))->not->toBeEmpty()
+            ->and($html)->toContain('school-kop')
+            ->and($html)->toContain('data:image/png;base64,'.$schoolLogo)
+            ->and($html)->not->toContain('data:image/png;base64,'.$subsidiaryLogo);
+    }
+
+    $invoiceDocument = new ProcurementDocument([
+        'document_type' => 'invoice',
+        'document_number' => 'DOC/1/2026',
+        'document_date' => '2026-11-08',
+        'document_snapshot' => $snapshot,
+        'subsidiary_snapshot' => $snapshot['subsidiary'],
+    ]);
+    $service = app(DocumentGenerationService::class);
+    $invoiceHtml = view($service->viewFor($invoiceDocument), $service->viewData($invoiceDocument))->render();
+
+    expect($invoiceHtml)->toContain('letterhead-identity')
+        ->and($invoiceHtml)->toContain('data:image/png;base64,'.$subsidiaryLogo)
+        ->and($invoiceHtml)->toContain('PT Snapshot');
+
+    $coverDocument = new ProcurementDocument([
+        'document_type' => 'cover',
+        'document_number' => 'DOC/1/2026',
+        'document_date' => '2026-11-08',
+        'document_snapshot' => $snapshot,
+        'subsidiary_snapshot' => $snapshot['subsidiary'],
+    ]);
+    $coverHtml = view($service->viewFor($coverDocument), $service->viewData($coverDocument))->render();
+
+    expect($coverHtml)->toContain('<img')
+        ->and($coverHtml)->toContain('data:image/png;base64,'.$schoolLogo);
+});
+
 test('auto-sync letterhead_path dari master subsidiary saat snapshot pengajuan tidak memiliki kop surat', function () {
     Storage::fake('public');
     $path = UploadedFile::fake()->image('kop.png')->store('subsidiary-letterheads', 'public');
@@ -820,6 +960,7 @@ test('saat letterhead_path diisi gambar valid, hasil render hanya menampilkan ga
         'status' => ProcurementRequest::STATUS_VERIFIED,
     ]);
     $request->assignSubsidiary($subsidiary, $actor);
+    SchoolSetting::factory()->create(['school_id' => $request->school_id]);
 
     ProcurementRequestItem::factory()->create([
         'procurement_request_id' => $request->id,

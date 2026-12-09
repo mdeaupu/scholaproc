@@ -13,7 +13,7 @@
         $headmaster = data_get($snapshot, 'school.officials.headmaster', []);
         $dueDay = data_get($snapshot, 'transaction.end_date_day');
     @endphp
-    @include('documents.partials.letterhead')
+    @include('documents.partials.school-letterhead')
 
     <div class="doc-title large">Surat Pesanan (SP)</div>
     <div class="doc-subtitle">

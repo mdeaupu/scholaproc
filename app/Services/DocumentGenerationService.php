@@ -325,6 +325,8 @@ class DocumentGenerationService
                 'sekolah' => strtoupper((string) $school?->name),
                 'alamat_lengkap' => $school?->address,
                 'kontak' => 'Telp: '.($school?->phone_number ?? '-').' | Email: '.($school?->email ?? '-'),
+                'logo_base64' => null,
+                'logo_mime_type' => 'image/png',
             ],
             'officials' => [
                 'headmaster' => $headmaster,

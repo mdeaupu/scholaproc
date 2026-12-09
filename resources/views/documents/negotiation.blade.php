@@ -17,22 +17,12 @@
         $receiptNumeric = data_get($snapshot, 'transaction.target_receipt_date_numeric');
         $receiptWords = data_get($snapshot, 'transaction.target_receipt_date_words');
     @endphp
-    @include('documents.partials.letterhead', ['identity' => true])
+    @include('documents.partials.school-letterhead')
 
     <div class="doc-title">Dokumen Hasil Negosiasi</div>
     <div class="doc-number">{{ data_get($snapshot, 'document_number', '-') }}</div>
 
     <table class="kv caps">
-        <tr>
-            <td class="k" style="width: 34%;">Nama Satuan Pendidikan</td>
-            <td class="sep">:</td>
-            <td>{{ data_get($snapshot, 'school.name', '-') }}</td>
-        </tr>
-        <tr>
-            <td class="k">Alamat Satuan Pendidikan</td>
-            <td class="sep">:</td>
-            <td style="text-transform: none;">{{ data_get($snapshot, 'school.address', '-') }}</td>
-        </tr>
         <tr>
             <td class="k">Nama Calon Penyedia</td>
             <td class="sep">:</td>

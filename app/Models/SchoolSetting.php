@@ -24,6 +24,13 @@ class SchoolSetting extends Model
 
     public function getLetterHead(): array
     {
+        $logoPath = public_path('images/logo-jabar.png');
+        $logoBase64 = null;
+        $logoMimeType = 'image/png';
+        if (is_file($logoPath)) {
+            $logoBase64 = base64_encode(file_get_contents($logoPath));
+        }
+
         return [
             'pusat' => strtoupper($this->kop_pusat),
             'provinsi' => strtoupper($this->kop_provinsi),
@@ -33,6 +40,8 @@ class SchoolSetting extends Model
             'kontak' => 'Telp: '.$this->school->phone_number.' | Email: '.$this->school->email,
             'kepala_sekolah' => $this->school->principal_name,
             'nip_kepala_sekolah' => $this->school->principal_nip,
+            'logo_base64' => $logoBase64,
+            'logo_mime_type' => $logoMimeType,
         ];
     }
 }

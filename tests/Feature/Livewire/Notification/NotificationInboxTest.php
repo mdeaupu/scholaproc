@@ -194,7 +194,7 @@ test('school user cannot view detail of other school notification', function () 
         ->assertStatus(403);
 });
 
-test('notification inbox can filter by channel (school hanya in_app)', function () {
+test('notification inbox hanya menampilkan notifikasi in_app untuk school', function () {
     $school = createSchoolUser();
     actingAs($school);
 
@@ -202,7 +202,6 @@ test('notification inbox can filter by channel (school hanya in_app)', function 
     $whatsapp = createSchoolNotification($school, 'rejected', ['channel' => Notification::CHANNEL_WHATSAPP]);
 
     Livewire::test(NotificationInbox::class)
-        ->set('channelFilter', 'in_app')
         ->assertViewHas('notifications', function ($notifications) use ($inApp, $whatsapp) {
             $ids = $notifications->pluck('id')->toArray();
 
@@ -210,33 +209,20 @@ test('notification inbox can filter by channel (school hanya in_app)', function 
         });
 });
 
-test('school inbox tidak merender dropdown filter channel', function () {
+test('school inbox tidak merender dropdown filter channel dan tombol Refresh', function () {
     $school = createSchoolUser();
     actingAs($school);
 
     Livewire::test(NotificationInbox::class)
         ->assertDontSee('Semua Channel')
+        ->assertDontSee('In-App')
         ->assertDontSee('WhatsApp')
         ->assertDontSee('Email')
         ->assertSee('Cari notifikasi...')
-        ->assertSee('Refresh');
+        ->assertDontSee('Refresh');
 });
 
-test('school inbox menormalisasi channel filter whatsapp/email kembali ke all', function () {
-    $school = createSchoolUser();
-    actingAs($school);
-
-    $inApp = createSchoolNotification($school, 'verified');
-
-    Livewire::test(NotificationInbox::class)
-        ->set('channelFilter', 'whatsapp')
-        ->assertSet('channelFilter', 'all')
-        ->assertViewHas('notifications', function ($notifications) use ($inApp) {
-            return $notifications->pluck('id')->contains($inApp->id);
-        });
-});
-
-test('school inbox tidak pernah menampilkan notifikasi whatsapp atau email meski filter disuntik', function () {
+test('school inbox tidak pernah menampilkan notifikasi whatsapp atau email', function () {
     $school = createSchoolUser();
     actingAs($school);
 
@@ -244,8 +230,6 @@ test('school inbox tidak pernah menampilkan notifikasi whatsapp atau email meski
     $whatsapp = createSchoolNotification($school, 'rejected', ['channel' => Notification::CHANNEL_WHATSAPP]);
 
     Livewire::test(NotificationInbox::class)
-        ->set('channelFilter', 'email')
-        ->assertSet('channelFilter', 'all')
         ->assertViewHas('notifications', function ($notifications) use ($inApp, $whatsapp) {
             $ids = $notifications->pluck('id')->toArray();
 
@@ -253,26 +237,93 @@ test('school inbox tidak pernah menampilkan notifikasi whatsapp atau email meski
         });
 });
 
-test('admin inbox UI tetap menampilkan semua opsi filter kanal', function () {
+test('admin inbox tidak merender dropdown filter kanal dan tombol Refresh', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     actingAs($admin);
 
     Livewire::test(NotificationInbox::class)
-        ->assertSee('Semua Channel')
-        ->assertSee('In-App')
-        ->assertSee('WhatsApp')
-        ->assertSee('Email');
+        ->assertDontSee('Semua Channel')
+        ->assertDontSee('In-App')
+        ->assertDontSee('WhatsApp')
+        ->assertDontSee('Email')
+        ->assertDontSee('Refresh');
 });
 
-test('superadmin inbox UI tetap menampilkan semua opsi filter kanal', function () {
+test('superadmin inbox tidak merender dropdown filter kanal dan tombol Refresh', function () {
     $superadmin = User::factory()->create(['role' => 'superadmin']);
     actingAs($superadmin);
 
     Livewire::test(NotificationInbox::class)
-        ->assertSee('Semua Channel')
-        ->assertSee('In-App')
-        ->assertSee('WhatsApp')
-        ->assertSee('Email');
+        ->assertDontSee('Semua Channel')
+        ->assertDontSee('In-App')
+        ->assertDontSee('WhatsApp')
+        ->assertDontSee('Email')
+        ->assertDontSee('Refresh');
+});
+
+test('admin inbox hanya menampilkan notifikasi in_app internal, tidak whatsapp atau email', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    actingAs($admin);
+
+    $school = School::factory()->create(['phone_number' => '628123456789']);
+    $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+
+    $inAppInternal = Notification::withoutEvents(fn () => Notification::factory()->create([
+        'procurement_request_id' => $pr->id,
+        'event_type' => 'verified',
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_INTERNAL,
+    ]));
+    $whatsapp = Notification::withoutEvents(fn () => Notification::factory()->create([
+        'procurement_request_id' => $pr->id,
+        'event_type' => 'delivery_recorded',
+        'channel' => Notification::CHANNEL_WHATSAPP,
+        'recipient' => $school->phone_number,
+    ]));
+    $email = Notification::withoutEvents(fn () => Notification::factory()->create([
+        'procurement_request_id' => $pr->id,
+        'event_type' => 'verified',
+        'channel' => Notification::CHANNEL_EMAIL,
+        'recipient' => 'test@school.com',
+    ]));
+
+    Livewire::test(NotificationInbox::class)
+        ->assertViewHas('notifications', function ($notifications) use ($inAppInternal, $whatsapp, $email) {
+            $ids = $notifications->pluck('id')->toArray();
+
+            return in_array($inAppInternal->id, $ids)
+                && ! in_array($whatsapp->id, $ids)
+                && ! in_array($email->id, $ids);
+        });
+});
+
+test('superadmin inbox hanya menampilkan notifikasi in_app internal, tidak whatsapp atau email', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+    actingAs($superadmin);
+
+    $school = School::factory()->create(['phone_number' => '628123456789']);
+    $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+
+    $inAppInternal = Notification::withoutEvents(fn () => Notification::factory()->create([
+        'procurement_request_id' => $pr->id,
+        'event_type' => 'verified',
+        'channel' => Notification::CHANNEL_IN_APP,
+        'recipient' => Notification::AUDIENCE_INTERNAL,
+    ]));
+    $whatsapp = Notification::withoutEvents(fn () => Notification::factory()->create([
+        'procurement_request_id' => $pr->id,
+        'event_type' => 'delivery_recorded',
+        'channel' => Notification::CHANNEL_WHATSAPP,
+        'recipient' => $school->phone_number,
+    ]));
+
+    Livewire::test(NotificationInbox::class)
+        ->assertViewHas('notifications', function ($notifications) use ($inAppInternal, $whatsapp) {
+            $ids = $notifications->pluck('id')->toArray();
+
+            return in_array($inAppInternal->id, $ids)
+                && ! in_array($whatsapp->id, $ids);
+        });
 });
 
 test('notification inbox can search by message content', function () {

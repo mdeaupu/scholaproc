@@ -1,6 +1,6 @@
 <div class="space-y-6">
     {{-- Header Halaman --}}
-    <x-mary-header title="Notifikasi" subtitle="Notifikasi terkait pengadaan sekolah anda.">
+    <x-mary-header title="Notifikasi" subtitle="{{ $subtitle }}">
         <x-slot:actions>
             @if ($unreadCount > 0)
                 <span
@@ -17,11 +17,6 @@
         <div class="flex flex-wrap items-center gap-3">
             <x-mary-input placeholder="Cari notifikasi..." wire:model.live.debounce.300ms="search"
                 icon="o-magnifying-glass" class="w-full sm:w-72 lg:w-80" />
-            @unless ($this->isSchoolUser())
-                <x-mary-select wire:model.live="channelFilter" :options="$this->availableChannelOptions()" class="w-40" />
-            @endunless
-            <x-mary-button label="Refresh" icon="o-arrow-path" wire:click="$refresh" spinner="$refresh"
-                class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto" />
         </div>
     </x-mary-card>
 

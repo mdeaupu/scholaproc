@@ -11,7 +11,7 @@ class NotificationInbox extends Component
 {
     use Toast, WithPagination;
 
-    public string $channelFilter = 'all';
+    public string $subtitle = '';
 
     private const SORTABLE_COLUMNS = ['channel', 'status', 'created_at'];
 
@@ -25,14 +25,9 @@ class NotificationInbox extends Component
 
     public function mount(): void
     {
-        $this->normalizeChannelFilter();
-    }
-
-    public function updatedChannelFilter(): void
-    {
-        $this->resetPage();
-
-        $this->normalizeChannelFilter();
+        $this->subtitle = $this->isSchoolUser()
+            ? 'Notifikasi terkait pengadaan sekolah Anda.'
+            : 'Notifikasi internal terkait aktivitas pengadaan.';
     }
 
     public function updatedSearch(): void
@@ -40,31 +35,9 @@ class NotificationInbox extends Component
         $this->resetPage();
     }
 
-    public function availableChannelOptions(): array
-    {
-        $options = [
-            ['id' => 'all', 'name' => 'Semua Channel'],
-            ['id' => 'in_app', 'name' => 'In-App'],
-        ];
-
-        if (! $this->isSchoolUser()) {
-            $options[] = ['id' => 'whatsapp', 'name' => 'WhatsApp'];
-            $options[] = ['id' => 'email', 'name' => 'Email'];
-        }
-
-        return $options;
-    }
-
     public function isSchoolUser(): bool
     {
         return auth()->user()?->isSchool() ?? false;
-    }
-
-    private function normalizeChannelFilter(): void
-    {
-        if ($this->isSchoolUser() && ! in_array($this->channelFilter, ['all', 'in_app'], true)) {
-            $this->channelFilter = 'all';
-        }
     }
 
     protected function getListeners(): array
@@ -81,11 +54,6 @@ class NotificationInbox extends Component
         }
 
         return array_merge(parent::getListeners(), $channels);
-    }
-
-    public function refresh(): void
-    {
-        // Sengaja kosong: pemanggilan method Livewire otomatis memicu re-render query terbaru
     }
 
     public function sortBy(string $column): void
@@ -151,11 +119,8 @@ class NotificationInbox extends Component
         }
 
         $query->whereIn('event_type', Notification::SCHOOL_EVENTS)
+            ->where('channel', Notification::CHANNEL_IN_APP)
             ->orderBy($sortColumn, $sortDirection);
-
-        if ($this->channelFilter !== 'all' && (! $this->isSchoolUser() || $this->channelFilter === Notification::CHANNEL_IN_APP)) {
-            $query->where('channel', $this->channelFilter);
-        }
 
         if ($this->search) {
             $query->where('message_content', 'like', "%{$this->search}%");
@@ -170,7 +135,8 @@ class NotificationInbox extends Component
             });
         }
 
-        $unreadQuery = Notification::unread()->whereIn('event_type', Notification::SCHOOL_EVENTS);
+        $unreadQuery = Notification::unread()->whereIn('event_type', Notification::SCHOOL_EVENTS)
+            ->where('channel', Notification::CHANNEL_IN_APP);
         if ($user?->isSchool() && $schoolId) {
             $unreadQuery->forSchool($schoolId);
         } elseif ($user?->isAdmin() || $user?->isSuperAdmin()) {

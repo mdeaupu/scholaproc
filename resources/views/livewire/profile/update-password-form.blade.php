@@ -22,6 +22,12 @@ new class extends Component {
             $validated = $this->validate([
                 'current_password' => ['required', 'string', 'current_password'],
                 'password' => ['required', 'string', Password::defaults(), 'confirmed'],
+            ], [
+                'current_password.required' => 'Kata sandi saat ini wajib diisi.',
+                'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
+                'password.required' => 'Kata sandi baru wajib diisi.',
+                'password.min' => 'Kata sandi baru minimal :min karakter.',
+                'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
             ]);
         } catch (ValidationException $e) {
             $this->reset('current_password', 'password', 'password_confirmation');
@@ -74,7 +80,7 @@ new class extends Component {
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 pt-1">
+        <div class="flex flex-wrap items-center gap-3 pt-3">
             <x-mary-button label="Perbarui Sandi" type="submit" icon="o-arrow-up-on-square"
                 class="bg-[#0046FF] hover:bg-[#0038cc] text-white border-none rounded-xl font-bold px-6 shadow-sm"
                 spinner="updatePassword" />

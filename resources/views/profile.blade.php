@@ -9,7 +9,7 @@
             default => ucfirst((string) $user->role),
         };
         $isActive = $user->isActive();
-        $statusLabel = $isActive ? 'Aktif' : ucfirst($user->status ?? '');
+        $statusLabel = $isActive ? 'Aktif' : 'Nonaktif';
 
         $initials = collect(explode(' ', trim($user->name ?? '')))
             ->filter()
@@ -17,7 +17,10 @@
             ->map(fn($part) => mb_strtoupper(mb_substr($part, 0, 1)))
             ->join('');
 
-        $headerAvatarUrl = $user->avatar_path ? asset('storage/' . ltrim($user->avatar_path, '/')) : null;
+        $avatarPath = ltrim((string) ($user->avatar_path ?? ''), '/');
+        $headerAvatarUrl = ($avatarPath !== '' && \Illuminate\Support\Facades\Storage::disk('public')->exists($avatarPath))
+            ? asset('storage/' . $avatarPath)
+            : null;
 
         $lastActivity = null;
         if (config('session.driver') === 'database') {
@@ -151,7 +154,11 @@
                                 $school->address . ($school->postal_code ? ', ' . $school->postal_code : ''),
                             __('Nomor Telepon Sekolah') => $school->phone_number,
                             __('Email Sekolah') => $school->email ?? '-',
-                            __('Status Sekolah') => ucfirst($school->status ?? ''),
+                            __('Status Sekolah') => match (strtolower((string) ($school->status ?? ''))) {
+                                'active' => 'Aktif',
+                                'inactive', 'suspended' => 'Nonaktif',
+                                default => ucfirst((string) ($school->status ?? '-')),
+                            },
                         ];
                     @endphp
                     <div class="{{ $card }}">

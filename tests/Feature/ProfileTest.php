@@ -591,7 +591,6 @@ test('user tanpa email terverifikasi dapat mengubah email langsung dan menerima 
     Volt::test('profile.update-profile-information-form')
         ->set('name', $user->name)
         ->set('email', 'baru@example.com')
-        ->set('current_password', 'password')
         ->call('updateProfileInformation')
         ->assertHasNoErrors();
 
@@ -599,6 +598,50 @@ test('user tanpa email terverifikasi dapat mengubah email langsung dan menerima 
     $this->assertNull($user->fresh()->pending_email);
     $this->assertNull($user->fresh()->email_verified_at);
     Notification::assertSentTo($user, VerifyEmailIndonesian::class);
+});
+
+test('user dengan email belum terverifikasi dapat mengubah email tanpa current_password', function () {
+    Notification::fake();
+
+    $user = User::factory()->create(['email_verified_at' => null, 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru-lain@example.com')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('baru-lain@example.com', $user->fresh()->email);
+    $this->assertNull($user->fresh()->pending_email);
+    $this->assertNull($user->fresh()->email_verified_at);
+    Notification::assertSentTo($user, VerifyEmailIndonesian::class);
+});
+
+test('user dengan email terverifikasi tetap memerlukan current_password saat mengubah email', function () {
+    Notification::fake();
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->call('updateProfileInformation')
+        ->assertHasErrors(['current_password']);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->set('current_password', 'password')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('baru@example.com', $user->fresh()->pending_email);
+    $this->assertSame($user->email, $user->fresh()->email);
+    Notification::assertSentTo($user, ConfirmEmailChangeIndonesian::class);
 });
 
 test('tidak ada duplikasi pesan error validasi current_password saat mengubah email tanpa kata sandi', function () {
@@ -674,4 +717,97 @@ test('syncEmailState memperbarui email saat pending_email dikonfirmasi di tab la
         ->assertSet('syncedEmail', 'baru@example.com')
         ->assertSet('syncedPendingEmail', null)
         ->assertSet('emailResetByAdminNotice', false);
+});
+
+test('pengguna dengan email kosong tidak melihat badge atau tombol verifikasi email', function () {
+    $user = User::factory()->create(['email' => null, 'email_verified_at' => null, 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertDontSee('Belum Terverifikasi')
+        ->assertDontSee('Kirim Ulang Email Verifikasi');
+});
+
+test('sendVerification tidak mengirim notifikasi saat email kosong dan menampilkan pesan error', function () {
+    Notification::fake();
+
+    $user = User::factory()->create(['email' => null, 'email_verified_at' => null, 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->call('sendVerification')
+        ->assertHasNoErrors();
+
+    Notification::assertNothingSent();
+});
+
+test('setelah mengisi email dari kondisi kosong, badge dan tombol verifikasi muncul kembali', function () {
+    $user = User::factory()->create(['email' => null, 'email_verified_at' => null, 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertDontSee('Belum Terverifikasi')
+        ->assertDontSee('Kirim Ulang Email Verifikasi');
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->set('current_password', 'password')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('baru@example.com', $user->fresh()->email);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertSee('Belum Terverifikasi')
+        ->assertSee('Kirim Ulang Email Verifikasi');
+});
+
+test('status sekolah tampil Aktif bukan Active', function () {
+    $school = School::factory()->create([
+        'name' => 'Sekolah Contoh',
+        'status' => 'active',
+    ]);
+
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+
+    $this->actingAs($user);
+
+    $this->get('/profile')
+        ->assertOk()
+        ->assertSee('Aktif')
+        ->assertDontSee('Active');
+});
+
+test('nomor HP berupa tanda baca saja ditolak validasi Bahasa Indonesia', function () {
+    $school = School::factory()->create(['phone_number' => '']);
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', $user->email)
+        ->set('phone', '----')
+        ->call('updateProfileInformation')
+        ->assertHasErrors(['phone']);
+});
+
+test('form sandi menampilkan pesan error Bahasa Indonesia saat konfirmasi tidak cocok', function () {
+    $user = User::factory()->create(['password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-password-form')
+        ->set('current_password', 'password')
+        ->set('password', 'newpassword123')
+        ->set('password_confirmation', 'wrong-confirmation')
+        ->call('updatePassword')
+        ->assertHasErrors(['password']);
 });

@@ -99,6 +99,11 @@ new class extends Component
         $user = Auth::user();
         $user->refresh();
 
+        $normalizedCurrentEmail = mb_strtolower(trim((string) ($user->email ?? '')));
+        $normalizedInputEmail = mb_strtolower(trim((string) $this->email));
+        $isEmailDirty = $normalizedInputEmail !== $normalizedCurrentEmail;
+        $requiresPasswordForEmail = $user->hasVerifiedEmail() && $isEmailDirty;
+
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
@@ -106,18 +111,31 @@ new class extends Component
         ];
 
         if ($this->canEditPhone()) {
-            $rules['phone'] = ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]+$/'];
+            $rules['phone'] = ['nullable', 'string', 'max:20', 'regex:/^(?=.*[0-9])[0-9+\-\s()]+$/'];
         }
 
-        if ((string) $this->email !== (string) ($user->email ?? '')) {
-            $rules['current_password'] = ['required', 'current_password'];
+        if ($requiresPasswordForEmail) {
+            $rules['current_password'] = ['required', 'string', 'current_password'];
             $rules['email'][] = Rule::unique('users', 'pending_email')->ignore($user->id);
         }
 
         $validated = $this->validate($rules, [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'name.max' => 'Nama lengkap tidak boleh lebih dari 255 karakter.',
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
+            'email.max' => 'Alamat email tidak boleh lebih dari 255 karakter.',
+            'email.unique' => 'Alamat email sudah digunakan oleh akun lain.',
             'current_password.required' => 'Kata sandi saat ini wajib diisi saat mengubah alamat email.',
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
+            'phone.max' => 'Nomor HP tidak boleh lebih dari 20 karakter.',
+            'phone.regex' => 'Format nomor HP tidak valid.',
+            'avatar.image' => 'File yang diunggah harus berupa gambar.',
+            'avatar.mimes' => 'Format gambar harus JPG, PNG, atau WEBP.',
+            'avatar.max' => 'Ukuran gambar maksimal 2 MB.',
         ]);
+
+        $this->email = $validated['email'];
 
         if ($this->avatar) {
             $path = $this->avatar->store('avatars', 'public');
@@ -134,8 +152,8 @@ new class extends Component
             $validated['phone'] = $validated['phone'] === '' ? null : $validated['phone'];
         }
 
-        if ((string) $validated['email'] !== (string) ($user->email ?? '')) {
-            if ($user->hasVerifiedEmail()) {
+        if ($isEmailDirty) {
+            if ($requiresPasswordForEmail) {
                 $user->name = $validated['name'];
                 if ($this->canEditPhone()) {
                     $user->phone = $validated['phone'];
@@ -177,7 +195,9 @@ new class extends Component
         $this->syncedPendingEmail = $user->pending_email;
         $this->emailResetByAdminNotice = false;
 
-        $this->current_password = '';
+        if (! $requiresPasswordForEmail) {
+            $this->current_password = '';
+        }
 
         $this->dispatch('profile-updated', name: $user->name, avatarUrl: $this->avatarUrl(), initials: $this->initials());
     }
@@ -228,6 +248,12 @@ new class extends Component
     public function sendVerification(): void
     {
         $user = Auth::user();
+
+        if (blank($user?->email)) {
+            session()->flash('verification-error', 'Alamat email belum diisi. Silakan isi dan simpan alamat email terlebih dahulu.');
+
+            return;
+        }
 
         if ($user->hasVerifiedEmail()) {
             return;
@@ -289,6 +315,25 @@ new class extends Component
         $this->syncedEmail = $user->email;
         $this->syncedEmailVerified = $user->hasVerifiedEmail();
         $this->syncedPendingEmail = $user->pending_email;
+    }
+
+    public function updatedEmail(): void
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return;
+        }
+
+        $user->refresh();
+        $normalizedCurrentEmail = mb_strtolower(trim((string) ($user->email ?? '')));
+        $normalizedInputEmail = mb_strtolower(trim((string) $this->email));
+        $isEmailDirty = $normalizedInputEmail !== $normalizedCurrentEmail;
+        $requiresPasswordForEmail = $user->hasVerifiedEmail() && $isEmailDirty;
+
+        if (! $requiresPasswordForEmail) {
+            $this->current_password = '';
+            $this->resetErrorBag('current_password');
+        }
     }
 
     public function removeAvatar(): void
@@ -360,17 +405,11 @@ new class extends Component
                 ->join('');
             $isEmailVerified = $currentUser->email_verified_at !== null;
             $hasPendingEmail = $currentUser->hasPendingEmail();
-        @endphp
 
-        @if ($emailResetByAdminNotice && $currentUser->email === null)
-            <div class="p-3 rounded-lg bg-red-50 border border-red-200">
-                <p class="text-sm text-red-800 leading-relaxed">
-                    Alamat email akun Anda telah direset menjadi kosong oleh Superadmin. Akun tetap dapat login
-                    menggunakan Username/NPSN dan kata sandi. Anda dapat mengisi alamat email baru pada kolom di bawah
-                    jika diperlukan.
-                </p>
-            </div>
-        @endif
+            $normalizedCurrentEmail = mb_strtolower(trim((string) ($currentUser->email ?? '')));
+            $normalizedInputEmail = mb_strtolower(trim((string) ($this->email ?? '')));
+            $requiresPasswordForEmail = $isEmailVerified && $normalizedInputEmail !== $normalizedCurrentEmail;
+        @endphp
 
         {{-- Foto Profil --}}
         <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-gray-100">
@@ -415,7 +454,7 @@ new class extends Component
                 class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
         </div>
 
-        <div wire:poll.visible.10s="syncEmailState">
+        <div wire:poll.visible.10s="syncEmailState" class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label class="block text-sm font-semibold text-black">Alamat Email</label>
                 @if ($hasPendingEmail)
@@ -424,13 +463,13 @@ new class extends Component
                         <x-mary-icon name="o-clock" class="w-3 h-3" />
                         Menunggu Konfirmasi
                     </span>
-                @elseif ($isEmailVerified)
+                @elseif (filled($currentUser->email) && $isEmailVerified)
                     <span
                         class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800 border border-green-200">
                         <x-mary-icon name="o-check-circle" class="w-3 h-3" />
                         Terverifikasi
                     </span>
-                @else
+                @elseif (filled($currentUser->email) && ! $isEmailVerified)
                     <span
                         class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
                         <x-mary-icon name="o-exclamation-circle" class="w-3 h-3" />
@@ -439,8 +478,16 @@ new class extends Component
                 @endif
             </div>
 
-            @if ($hasPendingEmail)
-                <div class="mt-2 p-3 rounded-lg bg-blue-50 border border-blue-200">
+            @if ($emailResetByAdminNotice && blank($currentUser->email))
+                <div class="p-3 rounded-lg bg-red-50 border border-red-200 mb-3">
+                    <p class="text-sm text-red-800 leading-relaxed">
+                        Alamat email akun Anda telah direset menjadi kosong oleh Superadmin. Akun tetap dapat login
+                        menggunakan Username/NPSN dan kata sandi. Anda dapat mengisi alamat email baru pada kolom di bawah
+                        jika diperlukan.
+                    </p>
+                </div>
+            @elseif ($hasPendingEmail)
+                <div class="p-3 rounded-lg bg-blue-50 border border-blue-200 mb-3">
                     <p class="text-xs text-blue-800 leading-relaxed mb-2">
                         Permintaan perubahan email ke <strong>{{ e($currentUser->pending_email) }}</strong> sedang menunggu konfirmasi.
                         Silakan cek inbox email terverifikasi saat ini ({{ e($currentUser->email) }}) dan klik tautan konfirmasi yang telah dikirim.
@@ -456,31 +503,33 @@ new class extends Component
                         </button>
                     </div>
                 </div>
-            @elseif (!$isEmailVerified)
-                <div class="mt-2 p-3 rounded-lg bg-blue-50 border border-blue-200">
-                    <p class="text-xs text-blue-800 leading-relaxed">
-                        Alamat email baru belum terverifikasi. Harap verifikasi alamat email Anda sebelum melanjutkan.
+            @elseif (filled($currentUser->email) && ! $isEmailVerified)
+                <div class="p-3 rounded-lg bg-blue-50 border border-blue-200 mb-3">
+                    <p class="text-xs text-blue-800 leading-relaxed mb-2.5">
+                        Alamat email Anda belum terverifikasi. Silakan periksa kotak masuk email atau kirim ulang tautan verifikasi.
                     </p>
                     <button wire:click="sendVerification" type="button"
-                        class="mt-1.5 text-xs font-semibold text-[#0046FF] underline underline-offset-2 hover:text-[#0038cc]">
+                        class="mt-2.5 text-xs font-semibold text-[#0046FF] underline underline-offset-2 hover:text-[#0038cc]">
                         Kirim Ulang Email Verifikasi
                     </button>
                 </div>
             @endif
 
-            <x-mary-input wire:model="email" type="email" icon="o-envelope" placeholder="nama@email.com"
+            <x-mary-input wire:model.live.debounce.250ms="email" type="email" icon="o-envelope" placeholder="nama@email.com"
                 autocomplete="email"
                 class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
 
-            <div class="mt-2">
-                <label class="block text-sm font-semibold text-black mb-1.5">Kata Sandi Saat Ini</label>
-                <p class="text-xs text-gray-500 mb-1">
-                    Kata sandi wajib diisi saat mengubah alamat email.
-                </p>
-                <x-mary-input wire:model="current_password" type="password" icon="o-lock-closed" placeholder="••••••••"
-                    autocomplete="current-password"
-                    class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
-            </div>
+            @if ($requiresPasswordForEmail)
+                <div class="mt-2">
+                    <label class="block text-sm font-semibold text-black mb-1.5">Kata Sandi Saat Ini</label>
+                    <p class="text-xs text-gray-500 mb-1">
+                        Kata sandi wajib diisi saat mengubah alamat email.
+                    </p>
+                    <x-mary-input wire:model="current_password" type="password" icon="o-lock-closed" placeholder="••••••••"
+                        autocomplete="current-password"
+                        class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
+                </div>
+            @endif
         </div>
 
         @if ($this->canEditPhone())

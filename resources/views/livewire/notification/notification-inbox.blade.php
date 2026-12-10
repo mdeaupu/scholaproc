@@ -22,8 +22,8 @@
 
     {{-- Tabel Daftar Notifikasi --}}
     <x-mary-card title="Daftar Notifikasi" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$notifications" :sort-by="$sortBy" container-class="overflow-visible"
-            class="table-fixed w-full" :no-hover="true" :row-decoration="['bg-blue-50/30' => fn($notif) => $notif->read_at === null, 'hover:bg-slate-50' => fn() => true]"
+<x-mary-table :headers="$headers" :rows="$notifications" :sort-by="$sortBy" container-class="overflow-x-auto"
+    class="table-fixed w-full min-w-[640px]" :no-hover="true" :row-decoration="['bg-blue-50/30' => fn($notif) => $notif->read_at === null, 'hover:bg-slate-50' => fn() => true]"
             @row-click="$wire.showDetail($event.detail.id)">
             @scope('cell_id', $notif)
                 <span class="text-sm text-gray-400">{{ $notif->row_no }}</span>

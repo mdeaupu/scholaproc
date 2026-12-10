@@ -1,9 +1,4 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Pengaturan Profil') }}
-        </h2>
-    </x-slot>
 
     @php
         $user = auth()->user();
@@ -50,7 +45,7 @@
         $card = 'bg-white border border-gray-100 shadow-sm sm:rounded-xl p-5 sm:p-6';
     @endphp
 
-    <div class="max-w-5xl mx-auto space-y-6">
+    <div class="w-full space-y-4">
     @if (session('status') === 'email-verified')
         <x-mary-alert icon="o-check-circle"
             class="bg-green-50 border border-green-200 text-sm"

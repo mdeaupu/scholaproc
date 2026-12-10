@@ -123,9 +123,9 @@
                 ['id' => 'sent', 'name' => 'Terkirim'],
                 ['id' => 'failed', 'name' => 'Gagal'],
                 ['id' => 'pending', 'name' => 'Menunggu'],
-            ]" class="w-40" />
+            ]" class="w-full sm:w-40" />
             <x-mary-select wire:model.live="channelFilter" :options="$this->channelFilterOptions"
-                class="w-40" />
+                class="w-full sm:w-40" />
             <div class="flex flex-wrap items-center gap-3 ml-auto">
                 <x-mary-button label="Kirim Semua Menunggu" icon="o-paper-airplane" wire:click="sendAllPending"
                     spinner="sendAllPending"
@@ -138,8 +138,8 @@
 
     {{-- Tabel Daftar Notifikasi --}}
     <x-mary-card title="Daftar Notifikasi" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$notifications" :sort-by="$sortBy" container-class="overflow-visible"
-            class="table-fixed w-full" :no-hover="true" :row-decoration="['bg-blue-50/30' => fn($notif) => $notif->read_at === null, 'hover:bg-slate-50' => fn() => true]"
+<x-mary-table :headers="$headers" :rows="$notifications" :sort-by="$sortBy" container-class="overflow-x-auto"
+    class="table-fixed w-full min-w-[760px]" :no-hover="true" :row-decoration="['bg-blue-50/30' => fn($notif) => $notif->read_at === null, 'hover:bg-slate-50' => fn() => true]"
             @row-click="$wire.showDetail($event.detail.id)">
             @scope('cell_id', $notif)
                 <span class="text-sm text-gray-400">{{ $notif->row_no }}</span>

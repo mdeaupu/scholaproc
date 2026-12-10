@@ -1,13 +1,6 @@
 <div wire:poll.5s="pollStatus" class="space-y-6">
     {{-- Page Header --}}
-    <div>
-        <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-900">
-            WhatsApp
-        </h1>
-        <p class="mt-1 text-sm text-slate-500">
-            Hubungkan satu nomor WhatsApp resmi untuk mengirim notifikasi pengadaan otomatis.
-        </p>
-    </div>
+    <x-mary-header title="WhatsApp" subtitle="Hubungkan satu nomor WhatsApp resmi untuk mengirim notifikasi pengadaan otomatis." />
 
     {{-- Main Asymmetric Grid (5 : 7) --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

@@ -7,17 +7,13 @@
                 Kembali Ke Daftar Admin
             </a>
 
-            <div class="flex flex-wrap items-start justify-between gap-4 mt-2">
-                <div>
-                    <h1 class="text-2xl font-bold text-gray-900">Edit Data Admin</h1>
-                    <p class="text-sm text-gray-500 mt-1">
-                        Ubah data admin CV sesuai kebutuhan. Pastikan informasi yang diubah benar dan sesuai dengan
-                        akses yang diberikan.
-                    </p>
-                </div>
-                <x-mary-button label="Simpan Perubahan" type="submit" icon="o-check" spinner="save"
-                    class="btn-sm bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none" />
-            </div>
+            <x-mary-header title="Edit Data Admin"
+                subtitle="Ubah data admin CV sesuai kebutuhan. Pastikan informasi yang diubah benar dan sesuai dengan akses yang diberikan.">
+                <x-slot:actions>
+                    <x-mary-button label="Simpan Perubahan" type="submit" icon="o-check" spinner="save"
+                        class="btn-sm bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none" />
+                </x-slot:actions>
+            </x-mary-header>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

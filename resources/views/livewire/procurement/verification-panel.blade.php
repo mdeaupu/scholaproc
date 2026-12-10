@@ -191,7 +191,7 @@
         {{-- ─── SECTION 2: Daftar Barang Diterima (Khusus Sekolah) ─── --}}
         <div class="{{ $cardClass }} p-5">
             <h4 class="mb-4 font-bold text-gray-900">Daftar Barang yang Diterima</h4>
-            <div class="overflow-hidden rounded-lg border border-gray-200">
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
                 <x-mary-table :headers="[
                     ['key' => 'no', 'label' => 'No', 'class' => 'w-12 text-center'],
                     ['key' => 'item_name', 'label' => 'Nama Barang'],
@@ -199,7 +199,7 @@
                     ['key' => 'shipped', 'label' => 'Jumlah Dikirim', 'class' => 'text-center'],
                     ['key' => 'received', 'label' => 'Jumlah Diterima', 'class' => 'text-center'],
                     ['key' => 'kondisi', 'label' => 'Kondisi'],
-                ]" :rows="$tableRows" class="text-sm">
+                ]" :rows="$tableRows" class="text-sm min-w-[600px]">
                     @scope('cell_kondisi', $row)
                         <span
                             class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $row['kondisi_class'] }}">

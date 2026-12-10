@@ -49,14 +49,14 @@
                 ['id' => '', 'name' => 'Semua'],
                 ['id' => 'active', 'name' => 'Aktif'],
                 ['id' => 'suspended', 'name' => 'Nonaktif'],
-            ]" class="w-40" />
+            ]" class="w-full sm:w-40" />
             <x-mary-button label="Tambah Sekolah" link="{{ route('schools.create') }}" icon="o-plus"
                 class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto" wire:navigate />
         </div>
     </x-mary-card>
     <x-mary-card title="Daftar Sekolah" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$schools" :sort-by="$sortBy" container-class="overflow-visible"
-            class="table-fixed w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+<x-mary-table :headers="$headers" :rows="$schools" :sort-by="$sortBy" container-class="overflow-x-auto"
+    class="w-full min-w-[820px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_no', $school)
                 <span class="text-sm text-gray-400">{{ $school->row_no }}</span>
             @endscope

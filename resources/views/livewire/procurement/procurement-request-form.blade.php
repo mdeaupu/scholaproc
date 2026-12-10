@@ -196,15 +196,15 @@
                             <p class="text-sm font-bold text-gray-900">Informasi Sekolah</p>
                         </div>
                         <dl class="space-y-2 text-xs">
-                            <div class="grid grid-cols-[90px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-0.5 sm:gap-2">
                                 <dt class="text-gray-500">Nama Sekolah</dt>
                                 <dd class="font-medium text-gray-700">{{ $school->name }}</dd>
                             </div>
-                            <div class="grid grid-cols-[90px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-0.5 sm:gap-2">
                                 <dt class="text-gray-500">NPSN</dt>
                                 <dd class="font-medium text-gray-700">{{ $school->npsn }}</dd>
                             </div>
-                            <div class="grid grid-cols-[90px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-0.5 sm:gap-2">
                                 <dt class="text-gray-500">Alamat</dt>
                                 <dd class="text-gray-700">{{ $school->address }}</dd>
                             </div>
@@ -217,25 +217,25 @@
                             <p class="text-sm font-bold text-gray-900">Informasi Pengajuan</p>
                         </div>
                         <dl class="space-y-2 text-xs">
-                            <div class="grid grid-cols-[90px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-0.5 sm:gap-2">
                                 <dt class="text-gray-500">Kategori</dt>
                                 <dd class="font-medium text-gray-700">
                                     {{ $packageCategories->firstWhere('id', (int) $package_category_id)?->name ?? 'Belum dipilih' }}
                                 </dd>
                             </div>
-                            <div class="grid grid-cols-[90px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-0.5 sm:gap-2">
                                 <dt class="text-gray-500">Sumber Dana</dt>
                                 <dd class="font-medium text-gray-700">
                                     {{ $fundingSources->firstWhere('id', (int) $funding_source_id)?->name ?? 'Belum dipilih' }}
                                 </dd>
                             </div>
-                            <div class="grid grid-cols-[90px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-0.5 sm:gap-2">
                                 <dt class="text-gray-500">Tahun Anggaran</dt>
                                 <dd class="font-medium text-gray-700">
                                     {{ $budgetYears->firstWhere('id', (int) $budget_year_id)?->name ?? 'Belum dipilih' }}
                                 </dd>
                             </div>
-                            <div class="grid grid-cols-[90px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[90px_1fr] gap-0.5 sm:gap-2">
                                 <dt class="text-gray-500">Tanggal</dt>
                                 <dd class="font-medium text-gray-700">
                                     {{ $requestDate->locale('id')->isoFormat('D MMM YYYY') }}</dd>

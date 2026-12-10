@@ -332,7 +332,7 @@
                                     @foreach ($procurementRequest->items as $item)
                                         @php $itemRemaining = $item->remainingToShip(); @endphp
                                         @if ($itemRemaining > 0)
-                                            <div class="grid grid-cols-3 items-center gap-3 text-sm">
+                                            <div class="grid grid-cols-1 sm:grid-cols-3 items-start sm:items-center gap-2 sm:gap-3 text-sm">
                                                 <span class="col-span-2 text-sm text-gray-700">
                                                     {{ $item->item_name }} · dipesan {{ $item->quantity }} ·
                                                     terkirim {{ $item->deliveredQuantity() }} ·

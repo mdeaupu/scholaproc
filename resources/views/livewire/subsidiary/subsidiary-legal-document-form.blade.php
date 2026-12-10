@@ -6,20 +6,15 @@
             Kembali ke Anak Perusahaan
         </a>
 
-        <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-gray-900">
-                    {{ $isEdit ? 'Edit Informasi Legalitas' : 'Tambah Informasi Legalitas' }}
-                </h1>
-                <p class="text-sm text-gray-500 mt-1">
-                    Catat metadata legalitas tambahan untuk {{ $subsidiary->name }} bila diperlukan.
-                </p>
-            </div>
-            <x-mary-button label="{{ $isEdit ? 'Simpan Perubahan' : 'Simpan Legalitas' }}"
-                type="submit" icon="o-check"
-                class="btn-sm bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none"
-                wire:loading.attr="disabled" spinner="save" />
-        </div>
+        <x-mary-header :title="$isEdit ? 'Edit Informasi Legalitas' : 'Tambah Informasi Legalitas'"
+            subtitle="Catat metadata legalitas tambahan untuk {{ $subsidiary->name }} bila diperlukan.">
+            <x-slot:actions>
+                <x-mary-button label="{{ $isEdit ? 'Simpan Perubahan' : 'Simpan Legalitas' }}"
+                    type="submit" icon="o-check"
+                    class="btn-sm bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none"
+                    wire:loading.attr="disabled" spinner="save" />
+            </x-slot:actions>
+        </x-mary-header>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 rounded-xl border border-gray-100 bg-white p-5">

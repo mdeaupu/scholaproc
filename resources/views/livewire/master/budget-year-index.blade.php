@@ -54,8 +54,8 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Tahun Anggaran" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$budgetYears" :sort-by="$sortBy" container-class="overflow-visible"
-            class="w-full">
+<x-mary-table :headers="$headers" :rows="$budgetYears" :sort-by="$sortBy" container-class="overflow-x-auto"
+    class="w-full min-w-[640px] lg:table-fixed">
             @scope('cell_row_no', $year)
                 <span class="text-sm text-gray-400">{{ $year->row_no }}</span>
             @endscope

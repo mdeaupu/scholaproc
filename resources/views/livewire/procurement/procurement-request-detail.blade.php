@@ -477,29 +477,28 @@
     </nav>
 
     <main class="min-w-0 space-y-5">
-        <header class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-extrabold text-gray-900">Detail Pengajuan Pengadaan Barang</h1>
-                <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <x-mary-header title="Detail Pengajuan Pengadaan Barang">
+            <x-slot:actions>
+                <div class="flex flex-wrap items-center gap-2 text-sm">
                     <span class="font-mono font-semibold text-gray-600">#{{ $requestNumber }}</span>
                     <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                         {{ $school?->name ?? 'Sekolah' }}
                     </span>
                 </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold {{ $request->status_pill_class }}">
-                    <x-mary-icon name="o-information-circle" class="h-4 w-4" />
-                    {{ $statusLabel }}
-                </span>
-                <span
-                    class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-600">
-                    <x-mary-icon name="o-calendar-days" class="h-4 w-4 text-[#0046FF]" />
-                    {{ $request->created_at->locale('id')->isoFormat('D MMM YYYY HH:mm') }}
-                </span>
-            </div>
-        </header>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold {{ $request->status_pill_class }}">
+                        <x-mary-icon name="o-information-circle" class="h-4 w-4" />
+                        {{ $statusLabel }}
+                    </span>
+                    <span
+                        class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-600">
+                        <x-mary-icon name="o-calendar-days" class="h-4 w-4 text-[#0046FF]" />
+                        {{ $request->created_at->locale('id')->isoFormat('D MMM YYYY HH:mm') }}
+                    </span>
+                </div>
+            </x-slot:actions>
+        </x-mary-header>
 
         @if ($isInternal && $this->latestFailedWhatsapp)
             <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -721,56 +720,56 @@
 
                     <div class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
                         <div class="space-y-3">
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Nomor Pengajuan</span>
                                 <span class="font-mono font-medium text-gray-800">{{ $requestNumber }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Sekolah</span>
                                 <span class="font-medium text-gray-800">{{ $school?->name ?? '-' }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">NPSN</span>
                                 <span class="text-gray-800">{{ $school?->npsn ?? '-' }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Sumber Dana</span>
                                 <span class="text-gray-800">{{ $request->fundingSource?->name ?? '-' }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Tahun Anggaran</span>
                                 <span class="text-gray-800">{{ $request->budgetYear?->name ?? '-' }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Kategori</span>
                                 <span class="text-gray-800">{{ $request->packageCategory?->name ?? '-' }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Tanggal Pengajuan</span>
                                 <span
                                     class="text-gray-800">{{ $request->created_at->locale('id')->isoFormat('D MMM YYYY HH:mm') }}</span>
                             </div>
                         </div>
                         <div class="space-y-3">
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Nama Pengaju</span>
                                 <span
                                     class="font-medium text-gray-800">{{ $schoolAccount?->name ?? ($school?->principal_name ?? '-') }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">NIP Kepala Sekolah</span>
                                 <span class="text-gray-800">{{ $school?->principal_nip ?? '-' }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Email</span>
                                 <span
                                     class="break-all text-gray-800">{{ $school?->email ?: ($schoolAccount?->email ?: '-') }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">No. Telepon</span>
                                 <span class="text-gray-800">{{ $school?->phone_number ?: ($schoolAccount?->phone ?: '-') }}</span>
                             </div>
-                            <div class="grid grid-cols-[130px_1fr] gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-0.5 sm:gap-2">
                                 <span class="text-gray-500">Alamat Sekolah</span>
                                 <span class="text-gray-800">{{ $school?->address ?? '-' }}</span>
                             </div>

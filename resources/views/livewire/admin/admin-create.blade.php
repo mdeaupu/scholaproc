@@ -7,17 +7,13 @@
                 Kembali Ke Daftar Admin
             </a>
 
-            <div class="flex flex-wrap items-start justify-between gap-4 mt-2">
-                <div>
-                    <h1 class="text-2xl font-bold text-gray-900">Tambah Admin Baru</h1>
-                    <p class="text-sm text-gray-500 mt-1">
-                        Daftarkan akun admin CV baru beserta hak aksesnya. Pastikan data yang diisi sudah benar
-                        sebelum menyimpan.
-                    </p>
-                </div>
-                <x-mary-button label="Simpan Data" type="submit" icon="o-check" spinner="save"
-                    class="btn-sm bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none" />
-            </div>
+            <x-mary-header title="Tambah Admin Baru"
+                subtitle="Daftarkan akun admin CV baru beserta hak aksesnya. Pastikan data yang diisi sudah benar sebelum menyimpan.">
+                <x-slot:actions>
+                    <x-mary-button label="Simpan Data" type="submit" icon="o-check" spinner="save"
+                        class="btn-sm bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none" />
+                </x-slot:actions>
+            </x-mary-header>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

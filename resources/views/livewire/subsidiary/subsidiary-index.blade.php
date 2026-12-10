@@ -50,7 +50,7 @@
                 ['id' => '', 'name' => 'Semua'],
                 ['id' => 'active', 'name' => 'Aktif'],
                 ['id' => 'inactive', 'name' => 'Nonaktif'],
-            ]" class="w-44" />
+            ]" class="w-full sm:w-44" />
             <x-mary-button label="Tambah Anak Perusahaan" link="{{ route('superadmin.subsidiaries.create') }}"
                 icon="o-plus" class="bg-[#0046FF] hover:bg-[#0046FF]/90 text-white border-none ml-auto"
                 wire:navigate />
@@ -58,8 +58,8 @@
     </x-mary-card>
 
     <x-mary-card title="Daftar Anak Perusahaan" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$subsidiaries" :sort-by="$sortBy" container-class="overflow-visible"
-            class="table-fixed w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+<x-mary-table :headers="$headers" :rows="$subsidiaries" :sort-by="$sortBy" container-class="overflow-x-auto"
+    class="w-full min-w-[760px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_no', $subsidiary)
                 <span class="text-sm text-gray-400">{{ $subsidiary->row_no }}</span>
             @endscope
@@ -87,7 +87,7 @@
                             class="bg-green-100 text-green-700 border-none badge-sm font-semibold" />
                     @else
                         <x-mary-badge value="Nonaktif"
-                            class="bg-gray-100 text-gray-600 border-none badge-sm font-semibold" />
+                            class="bg-red-100 text-red-600 border-none badge-sm font-semibold" />
                     @endif
                 </span>
             @endscope

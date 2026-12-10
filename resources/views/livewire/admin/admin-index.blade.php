@@ -79,8 +79,8 @@
     @endphp
 
     <x-mary-card title="Daftar Admin" separator shadow>
-        <x-mary-table :headers="$headers" :rows="$admins" :sort-by="$sortBy" container-class="overflow-visible"
-            class="w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+<x-mary-table :headers="$headers" :rows="$admins" :sort-by="$sortBy" container-class="overflow-x-auto"
+    class="w-full min-w-[740px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_row_no', $admin)
                 <span class="text-sm text-gray-400">{{ $admin->row_no }}</span>
             @endscope
@@ -173,7 +173,7 @@
             @endphp
 
             <div class="space-y-6">
-                <div class="p-5 rounded-2xl border border-gray-100 bg-gradient-to-br from-[#0046FF]/5 to-gray-50">
+                <div class="p-5 rounded-xl border border-gray-100 bg-gradient-to-br from-[#0046FF]/5 to-gray-50">
                     <div class="flex items-center gap-4">
                         <x-mary-avatar :image="$selectedUser->avatar_path
                             ? \Illuminate\Support\Facades\Storage::disk('public')->url($selectedUser->avatar_path)

@@ -133,8 +133,8 @@
     @endphp
 
     <x-mary-card title="Daftar Pengajuan" separator shadow>
-        <x-mary-table :headers="$procurementHeaders" :rows="$requests" :sort-by="$sortBy" container-class="overflow-visible"
-            class="table-fixed w-full" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+<x-mary-table :headers="$procurementHeaders" :rows="$requests" :sort-by="$sortBy" container-class="overflow-x-auto"
+    class="w-full min-w-[820px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_no', $request)
                 <span class="text-sm text-gray-400">{{ $request->row_no }}</span>
             @endscope

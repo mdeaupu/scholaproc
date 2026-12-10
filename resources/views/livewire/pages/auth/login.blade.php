@@ -49,7 +49,7 @@ new #[Layout('layouts.guest')] class extends Component {
         <x-mary-alert title="{{ session('status') }}" icon="o-information-circle"
             class="alert-info bg-white text-[#0046FF] border-[#0046FF]/30 mb-6 text-sm rounded-xl border" />
     @endif
-    <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100 p-6 sm:p-8 relative">
+    <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100 p-5 sm:p-8 relative">
         <div class="absolute top-0 left-0 w-full h-1 bg-[#0046FF]"></div>
         <x-mary-form wire:submit="login" class="space-y-5">
             <div>

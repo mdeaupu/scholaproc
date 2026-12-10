@@ -54,9 +54,9 @@ new #[Layout('layouts.guest')] class extends Component
         </div>
 
         <div class="flex justify-end mt-4">
-            <x-primary-button>
+            <x-mary-button type="submit" class="w-full btn-primary">
                 {{ __('Confirm') }}
-            </x-primary-button>
+            </x-mary-button>
         </div>
     </form>
 </div>

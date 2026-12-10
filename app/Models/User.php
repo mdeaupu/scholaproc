@@ -6,7 +6,6 @@ namespace App\Models;
 use App\Notifications\ConfirmEmailChangeIndonesian;
 use App\Notifications\ResetPasswordIndonesian;
 use App\Notifications\VerifyEmailIndonesian;
-use Database\Factories\UserFactory;
 use Illuminate\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,12 +15,31 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, MustVerifyEmail, Notifiable, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::saved(function (User $user): void {
+            if (! filled($user->role)) {
+                return;
+            }
+
+            if (! ($user->wasRecentlyCreated || $user->wasChanged('role'))) {
+                return;
+            }
+
+            if (! Role::where('name', $user->role)->exists()) {
+                return;
+            }
+
+            $user->syncRoles([$user->role]);
+        });
+    }
 
     /**
      * The attributes that are mass assignable.

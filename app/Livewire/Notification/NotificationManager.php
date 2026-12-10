@@ -81,6 +81,8 @@ class NotificationManager extends Component
 
     public function sendAllPending(): void
     {
+        $this->authorizeInternal();
+
         $pending = Notification::where('status', Notification::STATUS_PENDING)
             ->where('channel', Notification::CHANNEL_WHATSAPP)
             ->get();
@@ -94,6 +96,8 @@ class NotificationManager extends Component
 
     public function resend(int $notificationId): void
     {
+        $this->authorizeInternal();
+
         $notification = Notification::findOrFail($notificationId);
 
         if ($notification->channel !== Notification::CHANNEL_WHATSAPP) {
@@ -140,6 +144,8 @@ class NotificationManager extends Component
 
     public function confirmDelete(): void
     {
+        $this->authorizeInternal();
+
         $notification = Notification::findOrFail($this->deletingNotificationId);
         $notification->delete();
 
@@ -150,6 +156,8 @@ class NotificationManager extends Component
 
     public function delete(int $notificationId): void
     {
+        $this->authorizeInternal();
+
         $notification = Notification::findOrFail($notificationId);
         $notification->delete();
         $this->success('Notifikasi berhasil dihapus.');
@@ -193,6 +201,11 @@ class NotificationManager extends Component
         }
 
         $this->resetPage();
+    }
+
+    private function authorizeInternal(): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin() || auth()->user()?->isAdmin(), 403);
     }
 
     public function render()

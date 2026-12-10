@@ -40,4 +40,8 @@ return [
         'enforce_for_procurement' => env('WAHA_ENFORCE_FOR_PROCUREMENT', true),
     ],
 
+    'whatsapp' => [
+        'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET'),
+    ],
+
 ];

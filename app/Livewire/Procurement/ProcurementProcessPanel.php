@@ -54,6 +54,13 @@ class ProcurementProcessPanel extends Component
 
     public function mount(ProcurementRequest $procurementRequest)
     {
+        $user = auth()->user();
+        abort_unless(
+            $user->isSuperAdmin() || $user->isAdmin()
+            || ($user->isSchool() && (int) $user->school_id === (int) $procurementRequest->school_id),
+            403
+        );
+
         $procurementRequest->load(['items.unit', 'items.negotiations', 'histories.createdBy', 'school', 'supplier', 'documents', 'generatedDocuments', 'verificationFiles.uploader', 'verifiedBy']);
         $this->procurementRequest = $procurementRequest;
         $this->items = $procurementRequest->items;

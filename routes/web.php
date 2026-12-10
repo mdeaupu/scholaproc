@@ -83,7 +83,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/tax-rules', TaxRuleIndex::class)->name('tax-rules');
     });
 
-    Route::prefix('procurement-requests')->name('procurement.')->group(function () {
+    Route::middleware('role:superadmin|admin|school')->prefix('procurement-requests')->name('procurement.')->group(function () {
         Route::get('/', ProcurementRequestList::class)->name('index');
         Route::middleware('can:admin-school-only')->group(function () {
             Route::get('/create', ProcurementRequestForm::class)->name('create');
@@ -112,7 +112,7 @@ Route::middleware('auth')->group(function () {
         });
     });
 
-    Route::prefix('reports')->name('reports.')->group(function () {
+    Route::middleware('role:superadmin|admin')->prefix('reports')->name('reports.')->group(function () {
         Route::get('/', ReportViewer::class)->name('index');
         Route::get('/summary', [ReportController::class, 'summary'])->name('summary');
         Route::get('/export/excel', [ReportController::class, 'exportExcel'])->name('export.excel');

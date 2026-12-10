@@ -23,6 +23,8 @@ class ReportController extends Controller
      */
     public function summary(ReportFilterRequest $request): RedirectResponse
     {
+        abort_unless($request->user()?->isSuperAdmin() || $request->user()?->isAdmin(), 403);
+
         $filters = array_filter(
             $request->validated(),
             fn ($value) => $value !== null && $value !== [] && $value !== ''
@@ -33,11 +35,15 @@ class ReportController extends Controller
 
     public function exportExcel(ReportFilterRequest $request): StreamedResponse
     {
+        abort_unless($request->user()?->isSuperAdmin() || $request->user()?->isAdmin(), 403);
+
         return $this->reportExportService->exportExcel($request->filters());
     }
 
     public function exportPdf(ReportFilterRequest $request): Response
     {
+        abort_unless($request->user()?->isSuperAdmin() || $request->user()?->isAdmin(), 403);
+
         return $this->reportExportService->exportPdf($request->filters());
     }
 }

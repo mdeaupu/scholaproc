@@ -136,3 +136,77 @@ test('webhook ignores unknown events', function () {
     $response->assertOk()
         ->assertJson(['status' => 'ignored']);
 });
+
+describe('WhatsApp webhook secret', function () {
+
+    it('mengizinkan request tanpa secret ketika webhook_secret tidak diset', function () {
+        config(['services.whatsapp.webhook_secret' => null]);
+
+        $response = $this->postJson('/api/whatsapp/webhook', [
+            'event' => 'message',
+            'session' => 'default',
+            'payload' => [
+                'from' => '6281234567890@c.us',
+                'body' => 'Hello',
+            ],
+        ]);
+
+        $response->assertOk();
+    });
+
+    it('menolak request tanpa secret ketika webhook_secret diset', function () {
+        config(['services.whatsapp.webhook_secret' => 'rahasia-webhook']);
+
+        $response = $this->postJson('/api/whatsapp/webhook', [
+            'event' => 'message',
+            'session' => 'default',
+            'payload' => [
+                'from' => '6281234567890@c.us',
+                'body' => 'Hello',
+            ],
+        ]);
+
+        $response->assertStatus(401);
+    });
+
+    it('menolak request dengan secret salah ketika webhook_secret diset', function () {
+        config(['services.whatsapp.webhook_secret' => 'rahasia-webhook']);
+
+        $response = $this->withHeader('X-Webhook-Secret', 'salah')
+            ->postJson('/api/whatsapp/webhook', [
+                'event' => 'message',
+                'session' => 'default',
+                'payload' => [
+                    'from' => '6281234567890@c.us',
+                    'body' => 'Hello',
+                ],
+            ]);
+
+        $response->assertStatus(401);
+    });
+
+    it('menerima request dengan secret yang benar ketika webhook_secret diset', function () {
+        config(['services.whatsapp.webhook_secret' => 'rahasia-webhook']);
+
+        Log::shouldReceive('info')
+            ->with('WhatsApp webhook received', Assert::anything())
+            ->once();
+        Log::shouldReceive('info')
+            ->with('WhatsApp message received', Assert::anything())
+            ->once();
+
+        $response = $this->withHeader('X-Webhook-Secret', 'rahasia-webhook')
+            ->postJson('/api/whatsapp/webhook', [
+                'event' => 'message',
+                'session' => 'default',
+                'payload' => [
+                    'from' => '6281234567890@c.us',
+                    'body' => 'Hello',
+                ],
+            ]);
+
+        $response->assertOk()
+            ->assertJson(['status' => 'ok']);
+    });
+
+});

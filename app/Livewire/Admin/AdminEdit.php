@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\ResetAdminPassword;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -37,6 +38,8 @@ class AdminEdit extends Component
     public $photo = null;
 
     public bool $confirmingSuspend = false;
+
+    public bool $confirmingResetEmail = false;
 
     public ?int $lastActivity = null;
 
@@ -92,8 +95,9 @@ class AdminEdit extends Component
         }
 
         $before = $this->user->only(['name', 'email', 'phone', 'notes', 'avatar_path']);
+        $originalEmail = $this->user->getOriginal('email') ?? '';
 
-        DB::transaction(function () use ($passwordChanged, $resetAdminPassword) {
+        DB::transaction(function () use ($passwordChanged, $resetAdminPassword, $originalEmail) {
             $data = [
                 'name' => $this->name,
                 'email' => $this->email,
@@ -110,6 +114,12 @@ class AdminEdit extends Component
             }
 
             $this->user->update($data);
+
+            if ((string) $this->email !== (string) $originalEmail) {
+                $this->user->email_verified_at = null;
+                $this->user->pending_email = null;
+                $this->user->save();
+            }
 
             if ($passwordChanged) {
                 $resetAdminPassword->handle(auth()->user(), $this->user, $this->password);
@@ -194,6 +204,41 @@ class AdminEdit extends Component
             ->log('admin-activated');
 
         $this->success("Akun {$this->user->name} kembali aktif.");
+    }
+
+    public function confirmResetEmail(): void
+    {
+        try {
+            Gate::authorize('resetEmail', $this->user);
+        } catch (AuthorizationException $e) {
+            return;
+        }
+
+        $this->confirmingResetEmail = true;
+    }
+
+    public function resetEmail(): void
+    {
+        try {
+            Gate::authorize('resetEmail', $this->user);
+        } catch (AuthorizationException $e) {
+            return;
+        }
+
+        $this->user->resetEmailBySuperadmin();
+
+        $this->email = '';
+        $this->confirmingResetEmail = false;
+
+        $this->user->refresh();
+
+        activity('admin')
+            ->causedBy(auth()->user())
+            ->performedOn($this->user)
+            ->withProperties(['email_reset' => true])
+            ->log('admin-email-reset');
+
+        $this->success("Email akun {$this->user->name} berhasil direset.");
     }
 
     #[Computed]

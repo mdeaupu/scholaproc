@@ -3,7 +3,9 @@
 namespace App\Livewire\School;
 
 use App\Models\School;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Mary\Traits\Toast;
@@ -15,6 +17,8 @@ class SchoolIndex extends Component
     private const SORTABLE_COLUMNS = ['name', 'npsn', 'address', 'status', 'created_at'];
 
     public bool $confirmingDestroy = false;
+
+    public bool $confirmingResetAccountEmail = false;
 
     public ?int $targetSchoolId = null;
 
@@ -175,5 +179,59 @@ class SchoolIndex extends Component
             $this->confirmingDestroy = false;
             $this->targetSchoolId = null;
         }
+    }
+
+    public function confirmResetAccountEmail(int $id): void
+    {
+        $school = School::with('account')->findOrFail($id);
+        $account = $school->account;
+
+        if (! $account) {
+            return;
+        }
+
+        if ($account->id === auth()->id()) {
+            return;
+        }
+
+        try {
+            Gate::authorize('resetEmail', $account);
+        } catch (AuthorizationException $e) {
+            return;
+        }
+
+        $this->targetSchoolId = $id;
+        $this->confirmingResetAccountEmail = true;
+    }
+
+    public function resetAccountEmail(): void
+    {
+        if (! $this->targetSchoolId) {
+            return;
+        }
+
+        $school = School::with('account')->findOrFail($this->targetSchoolId);
+        $account = $school->account;
+
+        if (! $account) {
+            return;
+        }
+
+        if ($account->id === auth()->id()) {
+            return;
+        }
+
+        try {
+            Gate::authorize('resetEmail', $account);
+        } catch (AuthorizationException $e) {
+            return;
+        }
+
+        $account->resetEmailBySuperadmin();
+
+        $this->targetSchoolId = null;
+        $this->confirmingResetAccountEmail = false;
+
+        $this->success("Email akun operator sekolah {$account->name} berhasil direset.");
     }
 }

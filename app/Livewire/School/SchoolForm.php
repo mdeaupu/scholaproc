@@ -5,7 +5,9 @@ namespace App\Livewire\School;
 use App\Models\FundingSource;
 use App\Models\School;
 use App\Services\SchoolService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -36,6 +38,8 @@ class SchoolForm extends Component
     public string $status = 'active';
 
     public bool $confirmingStatusSuspend = false;
+
+    public bool $confirmingResetAccountEmail = false;
 
     public string $kop_pusat = '';
 
@@ -175,7 +179,53 @@ class SchoolForm extends Component
         });
 
         $this->status = 'active';
-        $this->success("Sekolah {$school->name} dan akun admin sekolah kini aktif kembali.");
+        $this->success("Sekolah {$school->name} kini aktif kembali.");
+    }
+
+    public function confirmResetAccountEmail(): void
+    {
+        $account = $this->school?->account;
+
+        if (! $account) {
+            return;
+        }
+
+        if ($account->id === auth()->id()) {
+            return;
+        }
+
+        try {
+            Gate::authorize('resetEmail', $account);
+        } catch (AuthorizationException $e) {
+            return;
+        }
+
+        $this->confirmingResetAccountEmail = true;
+    }
+
+    public function resetAccountEmail(): void
+    {
+        $account = $this->school?->account;
+
+        if (! $account) {
+            return;
+        }
+
+        if ($account->id === auth()->id()) {
+            return;
+        }
+
+        try {
+            Gate::authorize('resetEmail', $account);
+        } catch (AuthorizationException $e) {
+            return;
+        }
+
+        $account->resetEmailBySuperadmin();
+
+        $this->confirmingResetAccountEmail = false;
+
+        $this->success("Email akun operator sekolah {$account->name} berhasil direset.");
     }
 
     protected function persist(SchoolService $service): void

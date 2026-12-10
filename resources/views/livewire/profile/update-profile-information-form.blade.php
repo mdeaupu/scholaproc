@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Notifications\ConfirmEmailChangeIndonesian;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -29,6 +30,16 @@ new class extends Component
 
     public $avatar = null;
 
+    public string $current_password = '';
+
+    public ?string $syncedEmail = null;
+
+    public bool $syncedEmailVerified = false;
+
+    public ?string $syncedPendingEmail = null;
+
+    public bool $emailResetByAdminNotice = false;
+
     /**
      * Mount the component.
      */
@@ -39,6 +50,10 @@ new class extends Component
         $this->name = $user->name;
         $this->email = $user->email ?? '';
         $this->phone = $user->phone;
+
+        $this->syncedEmail = $user->email;
+        $this->syncedEmailVerified = $user->hasVerifiedEmail();
+        $this->syncedPendingEmail = $user->pending_email;
     }
 
     /**
@@ -82,6 +97,7 @@ new class extends Component
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
+        $user->refresh();
 
         $rules = [
             'name' => ['required', 'string', 'max:255'],
@@ -93,7 +109,15 @@ new class extends Component
             $rules['phone'] = ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]+$/'];
         }
 
-        $validated = $this->validate($rules);
+        if ((string) $this->email !== (string) ($user->email ?? '')) {
+            $rules['current_password'] = ['required', 'current_password'];
+            $rules['email'][] = Rule::unique('users', 'pending_email')->ignore($user->id);
+        }
+
+        $validated = $this->validate($rules, [
+            'current_password.required' => 'Kata sandi saat ini wajib diisi saat mengubah alamat email.',
+            'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
+        ]);
 
         if ($this->avatar) {
             $path = $this->avatar->store('avatars', 'public');
@@ -110,15 +134,95 @@ new class extends Component
             $validated['phone'] = $validated['phone'] === '' ? null : $validated['phone'];
         }
 
-        $user->fill($validated);
+        if ((string) $validated['email'] !== (string) ($user->email ?? '')) {
+            if ($user->hasVerifiedEmail()) {
+                $user->name = $validated['name'];
+                if ($this->canEditPhone()) {
+                    $user->phone = $validated['phone'];
+                }
+                $user->requestEmailChange($validated['email']);
 
-        if ($user->isDirty('email')) {
+                $this->email = $user->email;
+                $this->current_password = '';
+
+                session()->flash('email-change-requested', 'Tautan konfirmasi perubahan email telah dikirim ke alamat email lama yang terverifikasi ('.$user->email.'). Silakan cek inbox email Anda untuk menyelesaikan perubahan.');
+
+                $this->dispatch('profile-updated', name: $user->name, avatarUrl: $this->avatarUrl(), initials: $this->initials());
+
+                $this->syncedEmail = $user->email;
+                $this->syncedEmailVerified = $user->hasVerifiedEmail();
+                $this->syncedPendingEmail = $user->pending_email;
+                $this->emailResetByAdminNotice = false;
+
+                return;
+            }
+
+            $user->email = $validated['email'];
+            $user->pending_email = null;
             $user->email_verified_at = null;
+            $user->save();
+
+            $user->sendEmailVerificationNotification();
+        }
+
+        $user->name = $validated['name'];
+        if ($this->canEditPhone()) {
+            $user->phone = $validated['phone'];
         }
 
         $user->save();
 
+        $this->syncedEmail = $user->email;
+        $this->syncedEmailVerified = $user->hasVerifiedEmail();
+        $this->syncedPendingEmail = $user->pending_email;
+        $this->emailResetByAdminNotice = false;
+
+        $this->current_password = '';
+
         $this->dispatch('profile-updated', name: $user->name, avatarUrl: $this->avatarUrl(), initials: $this->initials());
+    }
+
+    public function resendPendingEmailChange(): void
+    {
+        $user = Auth::user();
+
+        if (! $user->hasPendingEmail()) {
+            return;
+        }
+
+        $key = 'resend-email-change:'.$user->id;
+
+        if (! RateLimiter::attempt($key, 2, function () {
+            return null;
+        })) {
+            session()->flash('verification-error', 'Terlalu banyak permintaan. Coba lagi dalam beberapa menit.');
+            $this->dispatch('verification-rate-limited');
+
+            return;
+        }
+
+        try {
+            $user->notify(new ConfirmEmailChangeIndonesian);
+            session()->flash('verification-success', 'Tautan konfirmasi perubahan email telah dikirim ulang ke email terverifikasi Anda.');
+            $this->dispatch('verification-sent');
+        } catch (Throwable $e) {
+            Log::warning('Gagal mengirim ulang konfirmasi perubahan email: '.$e->getMessage());
+            session()->flash('verification-error', 'Gagal mengirim ulang konfirmasi perubahan email. Pastikan konfigurasi SMTP telah diaktifkan.');
+            $this->dispatch('verification-failed');
+        }
+    }
+
+    public function cancelPendingEmailChange(): void
+    {
+        $user = Auth::user();
+
+        $user->cancelPendingEmail();
+
+        $this->email = $user->email;
+        $this->current_password = '';
+
+        session()->flash('email-change-cancelled', 'Permintaan perubahan email telah dibatalkan.');
+        $this->dispatch('email-change-cancelled');
     }
 
     public function sendVerification(): void
@@ -151,6 +255,40 @@ new class extends Component
             session()->flash('verification-error', 'Gagal mengirim email verifikasi. Pastikan konfigurasi SMTP telah diaktifkan.');
             $this->dispatch('verification-failed');
         }
+    }
+
+    public function syncEmailState(): void
+    {
+        $user = Auth::user()?->fresh();
+
+        if (is_null($user)) {
+            return;
+        }
+
+        $hasServerChange = $user->email !== $this->syncedEmail
+            || $user->hasVerifiedEmail() !== $this->syncedEmailVerified
+            || $user->pending_email !== $this->syncedPendingEmail;
+
+        if (! $hasServerChange) {
+            return;
+        }
+
+        if ($this->email === (string) ($this->syncedEmail ?? '')) {
+            $this->email = (string) ($user->email ?? '');
+        }
+
+        if ($this->syncedEmail !== null && $user->email === null) {
+            $this->emailResetByAdminNotice = true;
+            $this->current_password = '';
+        }
+
+        if ($user->email !== null) {
+            $this->emailResetByAdminNotice = false;
+        }
+
+        $this->syncedEmail = $user->email;
+        $this->syncedEmailVerified = $user->hasVerifiedEmail();
+        $this->syncedPendingEmail = $user->pending_email;
     }
 
     public function removeAvatar(): void
@@ -191,6 +329,24 @@ new class extends Component
                 <p class="text-sm text-red-800">{{ session('verification-error') }}</p>
             </div>
         @endif
+        @if (session('email-change-requested'))
+            <div class="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                <p class="text-sm text-blue-800">{{ session('email-change-requested') }}</p>
+            </div>
+        @endif
+        @if (session('email-change-cancelled'))
+            <div class="p-3 rounded-lg bg-amber-50 border border-amber-200">
+                <p class="text-sm text-amber-800">{{ session('email-change-cancelled') }}</p>
+            </div>
+        @endif
+        @if (session('status') === 'email-change-confirmed')
+            <div class="p-3 rounded-lg bg-green-50 border border-green-200">
+                <p class="text-sm text-green-800">
+                    Perubahan email telah dikonfirmasi. Tautan verifikasi telah dikirim ke alamat email baru Anda.
+                    Silakan verifikasi email baru melalui inbox email Anda.
+                </p>
+            </div>
+        @endif
 
         @php
             $currentUser = auth()->user();
@@ -203,7 +359,18 @@ new class extends Component
                 ->map(fn($part) => mb_strtoupper(mb_substr($part, 0, 1)))
                 ->join('');
             $isEmailVerified = $currentUser->email_verified_at !== null;
+            $hasPendingEmail = $currentUser->hasPendingEmail();
         @endphp
+
+        @if ($emailResetByAdminNotice && $currentUser->email === null)
+            <div class="p-3 rounded-lg bg-red-50 border border-red-200">
+                <p class="text-sm text-red-800 leading-relaxed">
+                    Alamat email akun Anda telah direset menjadi kosong oleh Superadmin. Akun tetap dapat login
+                    menggunakan Username/NPSN dan kata sandi. Anda dapat mengisi alamat email baru pada kolom di bawah
+                    jika diperlukan.
+                </p>
+            </div>
+        @endif
 
         {{-- Foto Profil --}}
         <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-gray-100">
@@ -237,9 +404,6 @@ new class extends Component
                 <p class="mt-1.5 text-xs text-gray-500">JPG, PNG, atau WEBP, maksimal 2 MB</p>
                 <p wire:loading wire:target="avatar" class="mt-1 text-xs font-medium text-[#0046FF]">Mengunggah foto...
                 </p>
-                @error('avatar')
-                    <p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>
-                @enderror
             </div>
         </div>
 
@@ -251,10 +415,16 @@ new class extends Component
                 class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
         </div>
 
-        <div>
+        <div wire:poll.visible.10s="syncEmailState">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label class="block text-sm font-semibold text-black">Alamat Email</label>
-                @if ($isEmailVerified)
+                @if ($hasPendingEmail)
+                    <span
+                        class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">
+                        <x-mary-icon name="o-clock" class="w-3 h-3" />
+                        Menunggu Konfirmasi
+                    </span>
+                @elseif ($isEmailVerified)
                     <span
                         class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800 border border-green-200">
                         <x-mary-icon name="o-check-circle" class="w-3 h-3" />
@@ -268,10 +438,25 @@ new class extends Component
                     </span>
                 @endif
             </div>
-            <x-mary-input wire:model="email" type="email" icon="o-envelope" placeholder="nama@email.com"
-                autocomplete="email"
-                class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
-            @if (!$isEmailVerified)
+
+            @if ($hasPendingEmail)
+                <div class="mt-2 p-3 rounded-lg bg-blue-50 border border-blue-200">
+                    <p class="text-xs text-blue-800 leading-relaxed mb-2">
+                        Permintaan perubahan email ke <strong>{{ e($currentUser->pending_email) }}</strong> sedang menunggu konfirmasi.
+                        Silakan cek inbox email terverifikasi saat ini ({{ e($currentUser->email) }}) dan klik tautan konfirmasi yang telah dikirim.
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <button wire:click="resendPendingEmailChange" type="button"
+                            class="mt-1.5 text-xs font-semibold text-[#0046FF] underline underline-offset-2 hover:text-[#0038cc]">
+                            Kirim Ulang Konfirmasi
+                        </button>
+                        <button wire:click="cancelPendingEmailChange" type="button"
+                            class="mt-1.5 text-xs font-semibold text-red-600 underline underline-offset-2 hover:text-[#b91c1c]">
+                            Batalkan
+                        </button>
+                    </div>
+                </div>
+            @elseif (!$isEmailVerified)
                 <div class="mt-2 p-3 rounded-lg bg-blue-50 border border-blue-200">
                     <p class="text-xs text-blue-800 leading-relaxed">
                         Alamat email baru belum terverifikasi. Harap verifikasi alamat email Anda sebelum melanjutkan.
@@ -282,6 +467,20 @@ new class extends Component
                     </button>
                 </div>
             @endif
+
+            <x-mary-input wire:model="email" type="email" icon="o-envelope" placeholder="nama@email.com"
+                autocomplete="email"
+                class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
+
+            <div class="mt-2">
+                <label class="block text-sm font-semibold text-black mb-1.5">Kata Sandi Saat Ini</label>
+                <p class="text-xs text-gray-500 mb-1">
+                    Kata sandi wajib diisi saat mengubah alamat email.
+                </p>
+                <x-mary-input wire:model="current_password" type="password" icon="o-lock-closed" placeholder="••••••••"
+                    autocomplete="current-password"
+                    class="input-md bg-gray-50/50 border-gray-200 text-black placeholder-gray-400 focus:bg-white focus:border-[#0046FF] focus:ring-[#0046FF] rounded-xl" />
+            </div>
         </div>
 
         @if ($this->canEditPhone())

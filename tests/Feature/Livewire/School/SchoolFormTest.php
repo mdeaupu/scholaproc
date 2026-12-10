@@ -8,6 +8,8 @@ use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -706,4 +708,137 @@ test('mengubah nama sekolah dan nama pengguna secara terpisah menyimpan masing-m
 
     expect($school->fresh()->name)->toBe('Sekolah B')
         ->and($admin->fresh()->name)->toBe('Operator Baru');
+});
+
+test('superadmin dapat mereset email akun operator melalui form sekolah', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+    $school = School::factory()->create([
+        'npsn' => '88880001',
+        'name' => 'SMA Test Reset',
+        'email' => 'sekolah@example.com',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '88880001',
+        'name' => 'Operator Test',
+        'email' => 'operator@example.com',
+        'email_verified_at' => now(),
+        'pending_email' => 'baru-operator@example.com',
+    ]);
+
+    DB::table('password_reset_tokens')->insert([
+        'email' => 'operator@example.com',
+        'token' => 'token-lama',
+        'created_at' => now(),
+    ]);
+
+    actingAs($superadmin);
+
+    Livewire::test(SchoolForm::class, ['school' => $school])
+        ->call('confirmResetAccountEmail')
+        ->assertSet('confirmingResetAccountEmail', true)
+        ->call('resetAccountEmail')
+        ->assertSet('confirmingResetAccountEmail', false)
+        ->assertHasNoErrors();
+
+    $admin->refresh();
+    $school->refresh();
+
+    expect($admin->email)->toBeNull()
+        ->and($admin->email_verified_at)->toBeNull()
+        ->and($admin->pending_email)->toBeNull();
+    expect($school->email)->toBe('sekolah@example.com');
+
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'operator@example.com']);
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'baru-operator@example.com']);
+});
+
+test('non-superadmin tidak dapat mereset email akun operator melalui form sekolah', function () {
+    $nonSuperadmin = User::factory()->create(['role' => 'admin']);
+
+    $school = School::factory()->create([
+        'npsn' => '88880002',
+        'name' => 'SMA Test Reset 2',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    actingAs($nonSuperadmin);
+
+    Livewire::test(SchoolForm::class, ['school' => $school])
+        ->assertStatus(403);
+});
+
+test('tombol Reset Email terlihat pada halaman edit sekolah ketika operator memiliki email', function () {
+    $superadmin = User::factory()->superAdmin()->create();
+
+    $school = School::factory()->create([
+        'npsn' => '99880001',
+        'name' => 'SMA Test Button',
+        'email' => 'sekolah@example.com',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '99880001',
+        'name' => 'Operator Button',
+        'email' => 'operator@example.com',
+        'email_verified_at' => now(),
+    ]);
+
+    $this->actingAs($superadmin)->get(route('schools.edit', $school))
+        ->assertOk()
+        ->assertSee('Reset Email');
+});
+
+test('tombol Reset Email berhasil mengosongkan users.email pada halaman edit sekolah', function () {
+    $superadmin = User::factory()->superAdmin()->create();
+
+    $school = School::factory()->create([
+        'npsn' => '99880002',
+        'name' => 'SMA Test Reset Button',
+        'email' => 'sekolah@example.com',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '99880002',
+        'name' => 'Operator Reset Button',
+        'email' => 'operator@example.com',
+        'email_verified_at' => now(),
+        'pending_email' => 'baru-operator@example.com',
+    ]);
+
+    DB::table('password_reset_tokens')->insert([
+        'email' => 'operator@example.com',
+        'token' => 'token-lama',
+        'created_at' => now(),
+    ]);
+
+    actingAs($superadmin);
+
+    Livewire::test(SchoolForm::class, ['school' => $school])
+        ->call('confirmResetAccountEmail')
+        ->assertSet('confirmingResetAccountEmail', true)
+        ->call('resetAccountEmail')
+        ->assertSet('confirmingResetAccountEmail', false)
+        ->assertHasNoErrors();
+
+    $admin->refresh();
+    $school->refresh();
+
+    expect($admin->email)->toBeNull()
+        ->and($admin->email_verified_at)->toBeNull()
+        ->and($admin->pending_email)->toBeNull();
+    expect($school->email)->toBe('sekolah@example.com');
+
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'operator@example.com']);
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'baru-operator@example.com']);
 });

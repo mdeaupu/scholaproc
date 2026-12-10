@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\ConfirmEmailChangeIndonesian;
 use App\Notifications\ResetPasswordIndonesian;
 use App\Notifications\VerifyEmailIndonesian;
 use Database\Factories\UserFactory;
@@ -32,6 +33,8 @@ class User extends Authenticatable
         'username',
         'name',
         'email',
+        'pending_email',
+        'email_verified_at',
         'phone',
         'notes',
         'avatar_path',
@@ -163,6 +166,59 @@ class User extends Authenticatable
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new ResetPasswordIndonesian($token));
+    }
+
+    public function hasPendingEmail(): bool
+    {
+        return filled($this->pending_email);
+    }
+
+    public function requestEmailChange(string $newEmail): void
+    {
+        $this->update([
+            'pending_email' => $newEmail,
+        ]);
+
+        $this->notify(new ConfirmEmailChangeIndonesian);
+    }
+
+    public function confirmPendingEmail(): void
+    {
+        DB::transaction(function () {
+            $this->email = $this->pending_email;
+            $this->pending_email = null;
+            $this->email_verified_at = null;
+
+            $this->save();
+
+            $this->sendEmailVerificationNotification();
+        });
+    }
+
+    public function cancelPendingEmail(): void
+    {
+        $this->update([
+            'pending_email' => null,
+        ]);
+    }
+
+    public function resetEmailBySuperadmin(): void
+    {
+        $emailsToClean = array_filter([(string) $this->email, (string) $this->pending_email]);
+
+        static::whereKey($this->id)->update([
+            'email' => null,
+            'email_verified_at' => null,
+            'pending_email' => null,
+        ]);
+
+        $this->refresh();
+
+        if (! empty($emailsToClean)) {
+            DB::table('password_reset_tokens')
+                ->whereIn('email', $emailsToClean)
+                ->delete();
+        }
     }
 
     public function canManageSchools(): bool

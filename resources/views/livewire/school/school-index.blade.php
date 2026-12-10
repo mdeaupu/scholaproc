@@ -249,6 +249,10 @@
                                         <x-mary-badge value="{{ $selectedSchool->account->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
                                             class="{{ $selectedSchool->account->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold" />
                                     @endif
+                                    @if ($selectedSchool->account->pending_email)
+                                        <x-mary-badge value="Menunggu Konfirmasi"
+                                            class="bg-blue-100 text-blue-700 border-none badge-sm font-semibold" />
+                                    @endif
                                 </span>
                             </div>
                             <div class="flex items-start justify-between gap-4">
@@ -342,6 +346,30 @@
         </div>
         <x-slot:actions>
             <x-mary-button label="Ya, Hapus" wire:click="destroy" class="bg-[#FF8040] text-white border-none" />
+        </x-slot:actions>
+    </x-mary-modal>
+
+    <x-mary-modal wire:model="confirmingResetAccountEmail" title="Reset Email Akun Operator Sekolah" class="backdrop-blur"
+        title-class="text-[#FF8040]">
+        <div class="flex items-start gap-4">
+            <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
+                <x-mary-icon name="o-trash" class="w-7 h-7" />
+            </div>
+            <div>
+                <p class="font-semibold text-black">Reset Email <span
+                        class="text-[#FF8040]">"{{ $selectedSchool->account->name ?? '' }}"</span>?</p>
+                <p class="text-sm text-gray-500 mt-1 leading-relaxed">
+                    Alamat email akun operator sekolah akan dikosongkan, status verifikasi email akan dihapus, dan
+                    permintaan perubahan email yang menunggu akan dibatalkan. Email kop surat sekolah tidak ikut
+                    terhapus. Operator masih dapat login menggunakan NPSN dan kata sandi.
+                </p>
+            </div>
+        </div>
+        <x-slot:actions>
+            <x-mary-button label="Batal" type="button" wire:click="$set('confirmingResetAccountEmail', false)"
+                class="btn-ghost text-gray-600 rounded-xl font-semibold" />
+            <x-mary-button label="Ya, Reset Email" wire:click="resetAccountEmail"
+                class="bg-[#FF8040] text-white border-none" />
         </x-slot:actions>
     </x-mary-modal>
 </div>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
@@ -28,4 +29,29 @@ Route::middleware('auth')->group(function () {
 
         return redirect()->route('profile')->with('status', 'email-verified');
     })->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+
+    Route::get('verify-email-change/{id}/{hash}', function (string $id, string $hash) {
+        /** @var User $user */
+        $user = auth()->user();
+
+        if ((string) $user->getKey() !== (string) $id) {
+            abort(403);
+        }
+
+        if (! $user->hasPendingEmail()) {
+            abort(403);
+        }
+
+        if (! hash_equals(sha1((string) $user->pending_email), (string) $hash)) {
+            abort(403);
+        }
+
+        if (User::where('email', $user->pending_email)->whereKeyNot($user->id)->exists()) {
+            abort(403);
+        }
+
+        $user->confirmPendingEmail();
+
+        return redirect()->route('profile')->with('status', 'email-change-confirmed');
+    })->middleware(['signed', 'throttle:6,1'])->name('verification.email-change');
 });

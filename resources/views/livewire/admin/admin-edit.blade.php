@@ -51,11 +51,15 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <x-mary-input label="Nama Lengkap" wire:model="name" :required="true" />
                                 <x-mary-input label="Email" wire:model="email" type="email" :required="true" />
-                                @if ($user->email)
-                                    <x-mary-badge value="{{ $user->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
-                                        class="{{ $user->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold mt-1" />
-                                @endif
-                                <x-mary-input label="No. Handphone" wire:model="phone" icon="o-phone"
+                @if ($user->email)
+                    <x-mary-badge value="{{ $user->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
+                        class="{{ $user->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold mt-1" />
+                @endif
+                @if ($user->pending_email)
+                    <x-mary-badge value="Menunggu Konfirmasi"
+                        class="bg-blue-100 text-blue-700 border-none badge-sm font-semibold mt-1" />
+                @endif
+                <x-mary-input label="No. Handphone" wire:model="phone" icon="o-phone"
                                     placeholder="0812xxxxxxx" />
                                 <x-mary-input label="Password Baru" wire:model="password" type="password"
                                     icon="o-key" hint="Kosongkan jika tidak ingin mengubah password." />
@@ -175,6 +179,63 @@
             </div>
         </x-mary-card>
     </x-mary-form>
+
+    <x-mary-card shadow class="mt-6 border border-red-100 bg-red-50/40">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <h2 class="font-bold text-gray-900">Reset Email Akun</h2>
+                    @if ($user->email || $user->pending_email)
+                        <x-mary-badge value="Email Terdaftar"
+                            class="bg-amber-100 text-amber-700 border-none badge-sm font-semibold" />
+                    @else
+                        <x-mary-badge value="Belum Ada Email"
+                            class="bg-gray-100 text-gray-700 border-none badge-sm font-semibold" />
+                    @endif
+                </div>
+                <p class="text-sm text-gray-500 mt-1 max-w-2xl">
+                    Mereset email akan mengosongkan alamat email akun admin, menghapus status verifikasi, serta
+                    membatalkan semua permintaan perubahan email yang menunggu. Operator masih dapat login menggunakan
+                    username dan kata sandi.
+                </p>
+                @if ($user->id === auth()->id())
+                    <p class="text-xs text-amber-600 mt-2">
+                        Anda tidak dapat mereset email akun sendiri.
+                    </p>
+                @endif
+            </div>
+
+            @if ($user->id !== auth()->id())
+                @if ($user->email || $user->pending_email)
+                    <x-mary-button label="Reset Email" icon="o-trash" wire:click="confirmResetEmail"
+                        class="btn-sm bg-[#FF8040] hover:bg-[#FF8040]/90 text-white border-none shrink-0" />
+                @endif
+            @endif
+        </div>
+    </x-mary-card>
+
+    <x-mary-modal wire:model="confirmingResetEmail" title="Reset Email Akun Admin" class="backdrop-blur"
+        title-class="text-[#FF8040]">
+        <div class="flex items-start gap-4">
+            <div class="p-3 bg-[#FF8040]/10 text-[#FF8040] rounded-full shrink-0">
+                <x-mary-icon name="o-trash" class="w-7 h-7" />
+            </div>
+            <div>
+                <p class="font-semibold text-black">Reset Email <span
+                        class="text-[#FF8040]">"{{ $user->name }}"</span>?</p>
+                <p class="text-sm text-gray-500 mt-1 leading-relaxed">
+                    Alamat email akun akan dikosongkan, status verifikasi email akan dihapus, dan permintaan perubahan
+                    email yang menunggu akan dibatalkan. Akun masih dapat diakses menggunakan username dan kata sandi.
+                </p>
+            </div>
+        </div>
+        <x-slot:actions>
+            <x-mary-button label="Batal" type="button" wire:click="$set('confirmingResetEmail', false)"
+                class="btn-ghost text-gray-600 rounded-xl font-semibold" />
+            <x-mary-button label="Ya, Reset Email" wire:click="resetEmail"
+                class="bg-[#FF8040] text-white border-none" />
+        </x-slot:actions>
+    </x-mary-modal>
 
     <x-mary-modal wire:model="confirmingSuspend" title="Nonaktifkan Akun Admin" class="backdrop-blur"
         title-class="text-[#FF8040]">

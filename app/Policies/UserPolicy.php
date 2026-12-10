@@ -38,6 +38,13 @@ class UserPolicy
             && $actor->id !== $target->id;
     }
 
+    public function resetEmail(User $actor, User $target): bool
+    {
+        return $actor->isSuperAdmin()
+            && $actor->id !== $target->id
+            && ! $target->isSuperAdmin();
+    }
+
     public function delete(User $actor, User $target): bool
     {
         return $this->isManagedAdmin($actor, $target)

@@ -297,3 +297,62 @@ test('dropdown aksi index hanya berisi detail, edit, dan hapus', function () {
         ->assertDontSee('Kelola Hak Akses')
         ->assertDontSee('Reset Password');
 });
+
+test('superadmin dapat mereset email admin melalui modal konfirmasi', function () {
+    $owner = User::factory()->superAdmin()->create(['password' => Hash::make('password')]);
+    $admin = User::factory()->admin()->create([
+        'email' => 'admin@example.com',
+        'email_verified_at' => now(),
+        'pending_email' => 'baru@example.com',
+    ]);
+
+    DB::table('password_reset_tokens')->insert([
+        'email' => 'admin@example.com',
+        'token' => 'token-lama',
+        'created_at' => now(),
+    ]);
+
+    actingAs($owner);
+
+    Livewire::test(AdminEdit::class, ['user' => $admin])
+        ->call('confirmResetEmail')
+        ->assertSet('confirmingResetEmail', true)
+        ->call('resetEmail')
+        ->assertSet('confirmingResetEmail', false)
+        ->assertHasNoErrors();
+
+    $admin->refresh();
+
+    expect($admin->email)->toBeNull()
+        ->and($admin->email_verified_at)->toBeNull()
+        ->and($admin->pending_email)->toBeNull();
+
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'admin@example.com']);
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'baru@example.com']);
+});
+
+test('mengubah email admin melalui save mereset email_verified_at dan pending_email', function () {
+    $owner = User::factory()->superAdmin()->create();
+    $admin = User::factory()->admin()->create([
+        'email' => 'lama@example.com',
+        'email_verified_at' => now(),
+        'pending_email' => 'menunggu@example.com',
+    ]);
+
+    actingAs($owner);
+
+    Livewire::test(AdminEdit::class, ['user' => $admin])
+        ->set('name', $admin->name)
+        ->set('email', 'baru@example.com')
+        ->set('phone', $admin->phone)
+        ->set('notes', $admin->notes)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('admins.index'));
+
+    $admin->refresh();
+
+    expect($admin->email)->toBe('baru@example.com')
+        ->and($admin->email_verified_at)->toBeNull()
+        ->and($admin->pending_email)->toBeNull();
+});

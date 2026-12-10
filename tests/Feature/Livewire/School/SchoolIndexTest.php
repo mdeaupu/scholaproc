@@ -3,8 +3,10 @@
 use App\Livewire\School\SchoolIndex;
 use App\Models\ProcurementRequest;
 use App\Models\School;
+use App\Models\SchoolSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -219,4 +221,71 @@ test('superadmin dapat mengurutkan tabel dan nama kolom tidak dikenal jatuh ke u
     $component
         ->set('sortBy', ['column' => 'name; drop table schools', 'direction' => 'asc'])
         ->assertSee('SMAN 1 Cianjur');
+});
+
+test('superadmin dapat mereset email akun operator melalui modal detail sekolah', function () {
+    $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+    $school = School::factory()->create([
+        'npsn' => '88880003',
+        'name' => 'SMA Test Index Reset',
+        'email' => 'sekolah@example.com',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '88880003',
+        'name' => 'Operator Index',
+        'email' => 'operator@example.com',
+        'email_verified_at' => now(),
+    ]);
+
+    DB::table('password_reset_tokens')->insert([
+        'email' => 'operator@example.com',
+        'token' => 'token-lama',
+        'created_at' => now(),
+    ]);
+
+    actingAs($superadmin);
+
+    Livewire::actingAs($superadmin)
+        ->test(SchoolIndex::class)
+        ->call('confirmResetAccountEmail', $school->id)
+        ->assertSet('confirmingResetAccountEmail', true)
+        ->call('resetAccountEmail')
+        ->assertSet('confirmingResetAccountEmail', false)
+        ->assertHasNoErrors();
+
+    $admin->refresh();
+
+    expect($admin->email)->toBeNull()
+        ->and($admin->email_verified_at)->toBeNull();
+    expect($school->fresh()->email)->toBe('sekolah@example.com');
+
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'operator@example.com']);
+});
+
+test('non-superadmin tidak dapat mereset email akun operator melalui SchoolIndex', function () {
+    $nonSuperadmin = User::factory()->create(['role' => 'admin']);
+
+    $school = School::factory()->create([
+        'npsn' => '88880004',
+        'name' => 'SMA Test Index Reset 2',
+    ]);
+    SchoolSetting::factory()->create(['school_id' => $school->id]);
+
+    $admin = User::factory()->create([
+        'school_id' => $school->id,
+        'role' => 'school',
+        'username' => '88880004',
+        'email' => 'operator@example.com',
+    ]);
+
+    actingAs($nonSuperadmin);
+
+    Livewire::actingAs($nonSuperadmin)
+        ->test(SchoolIndex::class)
+        ->assertStatus(403);
 });

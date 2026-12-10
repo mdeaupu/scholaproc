@@ -2,6 +2,7 @@
 
 use App\Models\School;
 use App\Models\User;
+use App\Notifications\ConfirmEmailChangeIndonesian;
 use App\Notifications\VerifyEmailIndonesian;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -38,6 +39,7 @@ test('superadmin, admin, dan school dapat memperbarui name, email, dan phone', f
             ->set('name', 'Nama Diperbarui')
             ->set('email', "baru-{$role}@example.com")
             ->set('phone', null)
+            ->set('current_password', 'password')
             ->call('updateProfileInformation')
             ->assertHasNoErrors()
             ->assertDispatched('profile-updated', function ($name, $params) {
@@ -45,7 +47,9 @@ test('superadmin, admin, dan school dapat memperbarui name, email, dan phone', f
             });
 
         $this->assertSame('Nama Diperbarui', $user->fresh()->name);
-        $this->assertSame("baru-{$role}@example.com", $user->fresh()->email);
+        // Email dengan verifikasi sudah lama: perubahan email baru dimasukkan ke pending_email, email lama tetap
+        $this->assertSame($user->fresh()->email, $user->email);
+        $this->assertSame("baru-{$role}@example.com", $user->fresh()->pending_email);
         $this->assertNull($user->fresh()->phone);
     }
 });
@@ -90,6 +94,7 @@ test('school dengan phone_number terisi tidak menampilkan field nomor dan mengab
         ->set('name', 'Nama Diperbarui')
         ->set('email', 'baru-school@example.com')
         ->set('phone', '081299998888')
+        ->set('current_password', 'password')
         ->call('updateProfileInformation')
         ->assertHasNoErrors();
 
@@ -115,17 +120,20 @@ test('email verified timestamp is unchanged when the email address is unchanged'
 });
 
 test('mengganti email mengosongkan email_verified_at dan sendVerification menjaga rate limiter', function () {
-    $user = User::factory()->create(['email_verified_at' => now()]);
+    $user = User::factory()->create(['email_verified_at' => null, 'password' => Hash::make('password')]);
 
     $this->actingAs($user);
 
     Volt::test('profile.update-profile-information-form')
         ->set('name', $user->name)
         ->set('email', 'baru@example.com')
+        ->set('current_password', 'password')
         ->call('updateProfileInformation')
         ->assertHasNoErrors();
 
     $this->assertNull($user->fresh()->email_verified_at);
+    $this->assertSame('baru@example.com', $user->fresh()->email);
+    $this->assertNull($user->fresh()->pending_email);
 
     Volt::test('profile.update-profile-information-form')
         ->call('sendVerification');
@@ -198,6 +206,7 @@ test('properti sensitif tidak dapat disisipkan melalui payload komponen', functi
     Volt::test('profile.update-profile-information-form')
         ->set('name', 'Diubah')
         ->set('email', 'diubah@example.com')
+        ->set('current_password', 'password')
         ->set('username', 'diretas')
         ->set('role', 'superadmin')
         ->set('status', 'suspended')
@@ -478,4 +487,191 @@ test('sendVerification mengirim notifikasi VerifyEmailIndonesian', function () {
         ->call('sendVerification');
 
     Notification::assertSentTo($user, VerifyEmailIndonesian::class);
+});
+
+test('user dengan email terverifikasi meminta ganti email mengisi pending_email dan mengirim notifikasi ke email lama', function () {
+    Notification::fake();
+
+    $user = User::factory()->create(['email_verified_at' => now(), 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->set('current_password', 'password')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('baru@example.com', $user->fresh()->pending_email);
+    $this->assertSame($user->email, $user->fresh()->email);
+    Notification::assertSentTo($user, ConfirmEmailChangeIndonesian::class);
+});
+
+test('tautan signed verifikasi perubahan email memindahkan pending_email ke email dan mengirim VerifyEmailIndonesian ke email baru', function () {
+    Notification::fake();
+
+    $user = User::factory()->create([
+        'email_verified_at' => now(),
+        'password' => Hash::make('password'),
+        'pending_email' => 'baru@example.com',
+    ]);
+
+    $this->actingAs($user);
+
+    $url = URL::temporarySignedRoute(
+        'verification.email-change',
+        now()->addMinutes(60),
+        ['id' => $user->id, 'hash' => sha1('baru@example.com')]
+    );
+
+    $response = $this->actingAs($user)->get($url);
+
+    $response->assertRedirectToRoute('profile');
+    $response->assertSessionHas('status', 'email-change-confirmed');
+    $this->assertSame('baru@example.com', $user->fresh()->email);
+    $this->assertNull($user->fresh()->pending_email);
+    $this->assertNull($user->fresh()->email_verified_at);
+    Notification::assertSentTo($user, VerifyEmailIndonesian::class);
+});
+
+test('tautan signed verifikasi perubahan email dengan hash tidak cocok ditolak 403', function () {
+    $user = User::factory()->create([
+        'email_verified_at' => now(),
+        'password' => Hash::make('password'),
+        'pending_email' => 'baru@example.com',
+    ]);
+
+    $this->actingAs($user);
+
+    $url = URL::temporarySignedRoute(
+        'verification.email-change',
+        now()->addMinutes(60),
+        ['id' => $user->id, 'hash' => sha1('salah@example.com')]
+    );
+
+    $this->get($url)->assertStatus(403);
+});
+
+test('current_password wajib diisi saat mengubah email', function () {
+    $user = User::factory()->create(['email_verified_at' => now(), 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->call('updateProfileInformation')
+        ->assertHasErrors(['current_password']);
+});
+
+test('membatalkan permintaan perubahan email mengosongkan pending_email', function () {
+    $user = User::factory()->create([
+        'email_verified_at' => now(),
+        'password' => Hash::make('password'),
+        'pending_email' => 'baru@example.com',
+    ]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->call('cancelPendingEmailChange')
+        ->assertHasNoErrors();
+
+    $this->assertNull($user->fresh()->pending_email);
+});
+
+test('user tanpa email terverifikasi dapat mengubah email langsung dan menerima verifikasi ke email baru', function () {
+    Notification::fake();
+
+    $user = User::factory()->create(['email_verified_at' => null, 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->set('current_password', 'password')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $this->assertSame('baru@example.com', $user->fresh()->email);
+    $this->assertNull($user->fresh()->pending_email);
+    $this->assertNull($user->fresh()->email_verified_at);
+    Notification::assertSentTo($user, VerifyEmailIndonesian::class);
+});
+
+test('tidak ada duplikasi pesan error validasi current_password saat mengubah email tanpa kata sandi', function () {
+    $user = User::factory()->create(['email_verified_at' => now(), 'password' => Hash::make('password')]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->call('updateProfileInformation')
+        ->assertHasErrors(['current_password']);
+
+    $html = Volt::test('profile.update-profile-information-form')
+        ->set('name', $user->name)
+        ->set('email', 'baru@example.com')
+        ->call('updateProfileInformation')
+        ->html();
+
+    $errorCount = substr_count($html, 'Kata sandi saat ini tidak sesuai.');
+    expect($errorCount)->toBeLessThanOrEqual(1);
+});
+
+test('syncEmailState mengosongkan email dan menampilkan pemberitahuan saat Superadmin mereset email user', function () {
+    $user = User::factory()->create([
+        'email' => 'user@example.com',
+        'email_verified_at' => now(),
+        'password' => Hash::make('password'),
+    ]);
+
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')
+        ->assertSet('syncedEmail', 'user@example.com')
+        ->assertSet('emailResetByAdminNotice', false);
+
+    // Simulasi Superadmin mereset email user di tab lain
+    $user->resetEmailBySuperadmin();
+
+    // Polling mendeteksi perubahan state email di server
+    Volt::test('profile.update-profile-information-form')
+        ->set('syncedEmail', 'user@example.com')
+        ->set('syncedEmailVerified', true)
+        ->set('syncedPendingEmail', null)
+        ->call('syncEmailState')
+        ->assertSet('email', '')
+        ->assertSet('emailResetByAdminNotice', true)
+        ->assertSet('syncedEmail', null)
+        ->assertSet('syncedEmailVerified', false)
+        ->assertSet('syncedPendingEmail', null);
+});
+
+test('syncEmailState memperbarui email saat pending_email dikonfirmasi di tab lain', function () {
+    $user = User::factory()->create([
+        'email' => 'user@example.com',
+        'email_verified_at' => now(),
+        'password' => Hash::make('password'),
+        'pending_email' => 'baru@example.com',
+    ]);
+
+    $this->actingAs($user);
+
+    // Konfirmasi pending_email di "tab lain"
+    $user->confirmPendingEmail();
+
+    // Simulasi komponen yang sudah di-mount sebelumnya dengan syncedEmail lama
+    Volt::test('profile.update-profile-information-form')
+        ->set('syncedEmail', 'user@example.com')
+        ->set('syncedEmailVerified', true)
+        ->set('syncedPendingEmail', 'baru@example.com')
+        ->call('syncEmailState')
+        ->assertSet('email', 'baru@example.com')
+        ->assertSet('syncedEmail', 'baru@example.com')
+        ->assertSet('syncedPendingEmail', null)
+        ->assertSet('emailResetByAdminNotice', false);
 });

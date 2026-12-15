@@ -59,9 +59,11 @@
 
     <x-mary-card title="Daftar Anak Perusahaan" separator shadow>
 <x-mary-table :headers="$headers" :rows="$subsidiaries" :sort-by="$sortBy" container-class="overflow-x-auto"
-    class="w-full min-w-[760px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+    class="w-full min-w-[760px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click
+    x-data="{ rowDownX: 0, rowDownY: 0 }"
+    @mousedown="rowDownX = $event.clientX; rowDownY = $event.clientY">
             @scope('cell_no', $subsidiary)
-                <span class="text-sm text-gray-400">{{ $subsidiary->row_no }}</span>
+                <span class="text-sm text-gray-400 select-text">{{ $subsidiary->row_no }}</span>
             @endscope
             @scope('cell_name', $subsidiary)
                 <button type="button" title="Lihat Detail"
@@ -70,15 +72,15 @@
                         class="shrink-0 w-7 h-7 rounded-lg bg-[#0046FF]/10 text-[#0046FF] flex items-center justify-center">
                         <x-mary-icon name="o-building-library" class="w-4 h-4" />
                     </span>
-                    <span class="font-semibold text-gray-900 truncate"
+                    <span class="font-semibold text-gray-900 truncate select-text"
                         title="{{ $subsidiary->name }}">{{ $subsidiary->name }}</span>
                 </button>
             @endscope
             @scope('cell_npwp', $subsidiary)
-                <span class="font-mono text-sm font-semibold text-gray-700">{{ $subsidiary->npwp }}</span>
+                <span class="font-mono text-sm font-semibold text-gray-700 select-text">{{ $subsidiary->npwp }}</span>
             @endscope
             @scope('cell_director_name', $subsidiary)
-                <span class="text-sm text-gray-700">{{ $subsidiary->director_name }}</span>
+                <span class="text-sm text-gray-700 select-text">{{ $subsidiary->director_name }}</span>
             @endscope
             @scope('cell_status', $subsidiary)
                 <span>
@@ -103,12 +105,28 @@
         </x-mary-table>
 
         <script>
-            document.addEventListener('row-click', function(event) {
-                var row = event.detail;
-                if (row && row.id) {
+            (function () {
+                var downX = 0;
+                var downY = 0;
+                document.addEventListener('mousedown', function (e) {
+                    downX = e.clientX;
+                    downY = e.clientY;
+                });
+                document.addEventListener('row-click', function (event) {
+                    var row = event.detail;
+                    if (!row || !row.id) {
+                        return;
+                    }
+                    var target = event.target;
+                    var isInteractive = target ? target.closest('a, button, input, select, textarea, label, [data-no-row-click]') : null;
+                    var isDragged = Math.hypot(event.clientX - downX, event.clientY - downY) > 5;
+                    var hasSelection = (window.getSelection ? (window.getSelection().toString() || '').trim() : '').length > 0;
+                    if (isInteractive || isDragged || hasSelection) {
+                        return;
+                    }
                     @this.call('show', row.id);
-                }
-            });
+                });
+            })();
         </script>
 
         @if ($subsidiaries->total() > 0)

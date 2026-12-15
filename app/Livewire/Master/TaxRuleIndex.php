@@ -7,7 +7,6 @@ use App\Models\PackageCategory;
 use App\Models\Subsidiary;
 use App\Models\TaxRule;
 use App\Models\User;
-use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -206,30 +205,6 @@ class TaxRuleIndex extends Component
             'change_notes',
             'is_active',
         ]);
-    }
-
-    public function activate(TaxRule $taxRule): void
-    {
-        $this->authorizeSuperAdmin();
-
-        try {
-            $taxRule->activate((int) auth()->id());
-            $this->success('Aturan pajak aktif dan siap dipakai evaluasi transaksi.');
-        } catch (Exception $exception) {
-            $this->error($exception->getMessage());
-        }
-    }
-
-    public function deactivate(TaxRule $taxRule): void
-    {
-        $this->authorizeSuperAdmin();
-
-        try {
-            $taxRule->deactivate();
-            $this->success('Aturan pajak dinonaktifkan dan tidak dipakai evaluasi transaksi.');
-        } catch (Exception $exception) {
-            $this->error($exception->getMessage());
-        }
     }
 
     public function delete(TaxRule $taxRule): void

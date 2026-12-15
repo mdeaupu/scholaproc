@@ -117,15 +117,6 @@
                 <div class="flex items-center justify-end gap-1.5">
                     <x-mary-button icon="o-pencil-square" title="Edit Aturan" wire:click="openModal({{ $rule->id }})"
                         class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    @if ($rule->status === \App\Models\TaxRule::STATUS_ACTIVE)
-                        <x-mary-button title="Nonaktifkan" icon="o-x-circle" wire:click="deactivate({{ $rule->id }})"
-                            wire:confirm="Nonaktifkan aturan pajak ini? Evaluasi transaksi tidak akan memakai aturan ini."
-                            class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    @else
-                        <x-mary-button title="Aktifkan" icon="o-check-circle" wire:click="activate({{ $rule->id }})"
-                            wire:confirm="Aktifkan aturan pajak ini?"
-                            class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    @endif
                     <x-mary-button title="Hapus" icon="o-trash" wire:click="delete({{ $rule->id }})"
                         wire:confirm="Yakin ingin menghapus aturan pajak ini?"
                         class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />

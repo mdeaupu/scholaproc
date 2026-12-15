@@ -134,41 +134,43 @@
 
     <x-mary-card title="Daftar Pengajuan" separator shadow>
 <x-mary-table :headers="$procurementHeaders" :rows="$requests" :sort-by="$sortBy" container-class="overflow-x-auto"
-    class="w-full min-w-[820px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+    class="w-full min-w-[820px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click
+    x-data="{ rowDownX: 0, rowDownY: 0 }"
+    @mousedown="rowDownX = $event.clientX; rowDownY = $event.clientY">
             @scope('cell_no', $request)
-                <span class="text-sm text-gray-400">{{ $request->row_no }}</span>
+                <span class="text-sm text-gray-400 select-text">{{ $request->row_no }}</span>
             @endscope
             @scope('cell_number', $request)
-                <span class="font-mono text-sm font-semibold text-[#0046FF] hover:underline"
+                <span class="font-mono text-sm font-semibold text-[#0046FF] hover:underline select-text"
                     data-url="{{ route('procurement.show', $request->id) }}">
                     PGN-{{ $request->created_at->format('Y') }}-{{ str_pad((string) $request->id, 4, '0', STR_PAD_LEFT) }}
                 </span>
             @endscope
             @scope('cell_created_at', $request)
-                <span class="text-sm text-gray-600 whitespace-nowrap">
+                <span class="text-sm text-gray-600 whitespace-nowrap select-text">
                     {{ $request->created_at->locale('id')->isoFormat('D MMM YYYY') }}
                 </span>
             @endscope
             @scope('cell_school___name', $request)
-                <span class="text-sm text-gray-700">{{ $request->school?->name ?? '-' }}</span>
+                <span class="text-sm text-gray-700 select-text">{{ $request->school?->name ?? '-' }}</span>
             @endscope
             @scope('cell_packageCategory.name', $request)
-                <span class="text-sm text-gray-700">{{ $request->packageCategory?->name ?? '-' }}</span>
+                <span class="text-sm text-gray-700 select-text">{{ $request->packageCategory?->name ?? '-' }}</span>
             @endscope
             @scope('cell_fundingSource.name', $request)
-                <span class="text-sm text-gray-700">{{ $request->fundingSource?->name ?? '-' }}</span>
+                <span class="text-sm text-gray-700 select-text">{{ $request->fundingSource?->name ?? '-' }}</span>
             @endscope
             @scope('cell_budgetYear.name', $request)
-                <span class="text-sm text-gray-700">{{ $request->budgetYear?->name ?? '-' }}</span>
+                <span class="text-sm text-gray-700 select-text">{{ $request->budgetYear?->name ?? '-' }}</span>
             @endscope
             @scope('cell_total_value', $request)
-                <span class="font-semibold text-[#0046FF] whitespace-nowrap">
+                <span class="font-semibold text-[#0046FF] whitespace-nowrap select-text">
                     Rp {{ number_format((float) ($request->estimated_subtotal ?? 0), 0, ',', '.') }}
                 </span>
             @endscope
             @scope('cell_status', $request)
                 <span @class([
-                    'inline-flex rounded-full px-3 py-1 text-xs font-semibold',
+                    'inline-flex rounded-full px-3 py-1 text-xs font-semibold select-text',
                     \App\Models\ProcurementRequest::STATUS_PILL_CLASSES[$request->status] ??
                     'bg-gray-100 text-gray-700',
                 ])>
@@ -178,13 +180,29 @@
         </x-mary-table>
 
         <script>
-            document.addEventListener('row-click', function(event) {
-                var row = event.detail;
-                if (row && row.id) {
+            (function () {
+                var downX = 0;
+                var downY = 0;
+                document.addEventListener('mousedown', function (e) {
+                    downX = e.clientX;
+                    downY = e.clientY;
+                });
+                document.addEventListener('row-click', function (event) {
+                    var row = event.detail;
+                    if (!row || !row.id) {
+                        return;
+                    }
+                    var target = event.target;
+                    var isInteractive = target ? target.closest('a, button, input, select, textarea, label, [data-no-row-click]') : null;
+                    var isDragged = Math.hypot(event.clientX - downX, event.clientY - downY) > 5;
+                    var hasSelection = (window.getSelection ? (window.getSelection().toString() || '').trim() : '').length > 0;
+                    if (isInteractive || isDragged || hasSelection) {
+                        return;
+                    }
                     var url = "{{ route('procurement.show', '__ID__') }}".replace('__ID__', row.id);
                     window.location.href = url;
-                }
-            });
+                });
+            })();
         </script>
 
         @if ($requests->total() > 0)

@@ -80,12 +80,6 @@
                     <x-mary-button icon="o-pencil-square" title="Edit Tahun Anggaran"
                         wire:click="openModal({{ $year->id }})"
                         class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    @if (!$year->is_active)
-                        <x-mary-button title="Jadikan Aktif" icon="o-check-circle"
-                            wire:click="activateYear({{ $year->id }})"
-                            wire:confirm="Aktifkan tahun ini? Tahun anggaran lain akan otomatis dinonaktifkan."
-                            class="btn-ghost btn-sm btn-square text-gray-400 hover:text-[#0046FF]" />
-                    @endif
                     <x-mary-button title="Hapus" icon="o-trash" wire:click="delete({{ $year->id }})"
                         wire:confirm="Yakin ingin menghapus tahun anggaran ini?"
                         class="btn-ghost btn-sm btn-square text-red-500 hover:bg-red-50" />

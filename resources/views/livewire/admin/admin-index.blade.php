@@ -80,9 +80,11 @@
 
     <x-mary-card title="Daftar Admin" separator shadow>
 <x-mary-table :headers="$headers" :rows="$admins" :sort-by="$sortBy" container-class="overflow-x-auto"
-    class="w-full min-w-[740px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
+    class="w-full min-w-[740px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click
+    x-data="{ rowDownX: 0, rowDownY: 0 }"
+    @mousedown="rowDownX = $event.clientX; rowDownY = $event.clientY">
             @scope('cell_row_no', $admin)
-                <span class="text-sm text-gray-400">{{ $admin->row_no }}</span>
+                <span class="text-sm text-gray-400 select-text">{{ $admin->row_no }}</span>
             @endscope
             @scope('cell_name', $admin)
                 @php
@@ -97,14 +99,14 @@
                         ? \Illuminate\Support\Facades\Storage::disk('public')->url($admin->avatar_path)
                         : ''" :placeholder="$initials" :title="$admin->name" subtitle="Admin"
                         class="!w-9 !h-9 !bg-[#64748B] text-white shrink-0" />
-                    <span class="font-semibold text-gray-900 truncate" title="{{ $admin->name }}"></span>
+                    <span class="font-semibold text-gray-900 truncate select-text" title="{{ $admin->name }}"></span>
                 </button>
             @endscope
             @scope('cell_username', $admin)
-                <span class="font-mono text-sm text-gray-600">{{ $admin->username }}</span>
+                <span class="font-mono text-sm text-gray-600 select-text">{{ $admin->username }}</span>
             @endscope
             @scope('cell_email', $admin)
-                <span class="text-sm text-gray-600">{{ $admin->email ?? '-' }}</span>
+                <span class="text-sm text-gray-600 select-text">{{ $admin->email ?? '-' }}</span>
                 @if ($admin->email)
                     <x-mary-badge value="{{ $admin->email_verified_at !== null ? 'Terverifikasi' : 'Belum Verifikasi' }}"
                         class="{{ $admin->email_verified_at !== null ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700' }} border-none badge-sm font-semibold" />
@@ -123,11 +125,11 @@
             @scope('cell_last_activity', $admin)
                 <span>
                     @if ($admin->last_activity)
-                        <span class="text-sm text-gray-600 whitespace-nowrap">
+                        <span class="text-sm text-gray-600 whitespace-nowrap select-text">
                             {{ \Illuminate\Support\Carbon::createFromTimestamp($admin->last_activity)->format('d M Y H:i') }}
                         </span>
                     @else
-                        <span class="text-sm text-gray-400">-</span>
+                        <span class="text-sm text-gray-400 select-text">-</span>
                     @endif
                 </span>
             @endscope
@@ -145,12 +147,28 @@
         </x-mary-table>
 
         <script>
-            document.addEventListener('row-click', function(event) {
-                var row = event.detail;
-                if (row && row.id) {
+            (function () {
+                var downX = 0;
+                var downY = 0;
+                document.addEventListener('mousedown', function (e) {
+                    downX = e.clientX;
+                    downY = e.clientY;
+                });
+                document.addEventListener('row-click', function (event) {
+                    var row = event.detail;
+                    if (!row || !row.id) {
+                        return;
+                    }
+                    var target = event.target;
+                    var isInteractive = target ? target.closest('a, button, input, select, textarea, label, [data-no-row-click]') : null;
+                    var isDragged = Math.hypot(event.clientX - downX, event.clientY - downY) > 5;
+                    var hasSelection = (window.getSelection ? (window.getSelection().toString() || '').trim() : '').length > 0;
+                    if (isInteractive || isDragged || hasSelection) {
+                        return;
+                    }
                     @this.call('show', row.id);
-                }
-            });
+                });
+            })();
         </script>
 
         @if ($admins->total() > 0)

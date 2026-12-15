@@ -133,16 +133,6 @@ class BudgetYearIndex extends Component
         $this->reset(['tahun', 'tanggal_mulai', 'tanggal_selesai', 'is_active']);
     }
 
-    public function activateYear(BudgetYear $budgetYear): void
-    {
-        $this->authorizeSuperAdmin();
-
-        if (! $budgetYear->isCurrentlyActive()) {
-            $budgetYear->activate();
-            $this->success("Tahun Anggaran {$budgetYear->name} sekarang aktif.");
-        }
-    }
-
     public function delete(BudgetYear $budgetYear): void
     {
         $this->authorizeSuperAdmin();

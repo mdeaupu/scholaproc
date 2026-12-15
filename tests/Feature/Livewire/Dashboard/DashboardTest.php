@@ -4,14 +4,15 @@ use App\Livewire\Dashboard\AdminDashboard;
 use App\Livewire\Dashboard\SchoolDashboard;
 use App\Livewire\Dashboard\SuperAdminDashboard;
 use App\Models\BudgetYear;
-use App\Models\GeneratedDocument;
 use App\Models\Notification;
+use App\Models\ProcurementDocument;
 use App\Models\PackageCategory;
 use App\Models\ProcurementNegotiation;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\School;
 use App\Models\Subsidiary;
+use App\Models\TaxRule;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -175,15 +176,21 @@ test('superadmin can access owner dashboard with correct financial stats view da
     User::factory()->create(['role' => 'school', 'status' => 'inactive']);
     $school = School::factory()->create(['status' => 'active']);
 
-    $request = ProcurementRequest::factory()->create(['school_id' => $school->id, 'status' => 'submitted']);
+    $request = ProcurementRequest::factory()->create(['school_id' => $school->id, 'status' => ProcurementRequest::STATUS_VERIFIED]);
     ProcurementRequest::factory()->create(['school_id' => $school->id, 'status' => 'completed']);
-    GeneratedDocument::create([
+    $subsidiary = Subsidiary::factory()->create();
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPN, 'name' => 'PPN Test', 'status' => 'active', 'rate' => 11.00, 'legal_basis' => 'test']);
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPH22, 'name' => 'PPh 22 Test', 'status' => 'active', 'rate' => 1.50, 'legal_basis' => 'test']);
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPH23, 'name' => 'PPh 23 Test', 'status' => 'active', 'rate' => 2.00, 'legal_basis' => 'test']);
+    $request->assignSubsidiary($subsidiary, User::factory()->admin()->create());
+    $document = ProcurementDocument::create([
         'procurement_request_id' => $request->id,
         'document_type' => 'surat_pesanan',
-        'file_path' => 'dummy/surat-pesanan.pdf',
-        'download_token' => 'dummy-token',
-        'generated_at' => now(),
+        'document_number' => 'SP-001',
+        'document_date' => now()->toDateString(),
     ]);
+    $document->issued_at = now();
+    $document->save();
 
     activity('default')->causedBy($owner)->log('Menguji aktivitas superadmin');
 
@@ -349,30 +356,42 @@ test('school dashboard only shows data belonging to its own school', function ()
 
     $requestA = ProcurementRequest::factory()->create([
         'school_id' => $schoolA->id,
-        'status' => 'submitted',
+        'status' => ProcurementRequest::STATUS_VERIFIED,
     ]);
+    $subsidiaryA = Subsidiary::factory()->create();
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPN, 'name' => 'PPN Test', 'status' => 'active', 'rate' => 11.00, 'legal_basis' => 'test']);
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPH22, 'name' => 'PPh 22 Test', 'status' => 'active', 'rate' => 1.50, 'legal_basis' => 'test']);
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPH23, 'name' => 'PPh 23 Test', 'status' => 'active', 'rate' => 2.00, 'legal_basis' => 'test']);
+    $requestA->assignSubsidiary($subsidiaryA, User::factory()->admin()->create());
     ProcurementRequestItem::factory()->create([
         'procurement_request_id' => $requestA->id,
         'quantity' => 2,
         'estimated_price' => 50000,
     ]);
-    ProcurementRequest::factory()->create(['school_id' => $schoolB->id, 'status' => 'submitted']);
+    ProcurementRequest::factory()->create(['school_id' => $schoolB->id, 'status' => ProcurementRequest::STATUS_VERIFIED]);
 
-    GeneratedDocument::create([
+    $documentA = ProcurementDocument::create([
         'procurement_request_id' => $requestA->id,
         'document_type' => 'surat_pesanan',
-        'file_path' => 'dummy/a.pdf',
-        'download_token' => 'token-a',
-        'generated_at' => now(),
+        'document_number' => 'SP-A',
+        'document_date' => now()->toDateString(),
     ]);
+    $documentA->issued_at = now();
+    $documentA->save();
     $requestB = ProcurementRequest::where('school_id', $schoolB->id)->first();
-    GeneratedDocument::create([
+    $subsidiaryB = Subsidiary::factory()->create();
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPN, 'name' => 'PPN Test', 'status' => 'active', 'rate' => 11.00, 'legal_basis' => 'test']);
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPH22, 'name' => 'PPh 22 Test', 'status' => 'active', 'rate' => 1.50, 'legal_basis' => 'test']);
+    TaxRule::create(['tax_type' => TaxRule::TAX_PPH23, 'name' => 'PPh 23 Test', 'status' => 'active', 'rate' => 2.00, 'legal_basis' => 'test']);
+    $requestB->assignSubsidiary($subsidiaryB, User::factory()->admin()->create());
+    $documentB = ProcurementDocument::create([
         'procurement_request_id' => $requestB->id,
         'document_type' => 'surat_pesanan',
-        'file_path' => 'dummy/b.pdf',
-        'download_token' => 'token-b',
-        'generated_at' => now(),
+        'document_number' => 'SP-B',
+        'document_date' => now()->toDateString(),
     ]);
+    $documentB->issued_at = now();
+    $documentB->save();
 
     Notification::create([
         'procurement_request_id' => $requestA->id,

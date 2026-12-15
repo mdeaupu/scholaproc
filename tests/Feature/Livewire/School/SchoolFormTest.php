@@ -2,7 +2,7 @@
 
 use App\Livewire\School\SchoolForm;
 use App\Models\FundingSource;
-use App\Models\GeneratedDocument;
+use App\Models\ProcurementDocument;
 use App\Models\ProcurementRequest;
 use App\Models\School;
 use App\Models\SchoolSetting;
@@ -439,12 +439,12 @@ test('mengedit sekolah tidak mengubah dokumen final yang sudah digenerate', func
     $school = School::factory()->create(['npsn' => '88881111', 'name' => 'SMA Dokumen Tetap']);
     SchoolSetting::factory()->create(['school_id' => $school->id]);
     $request = ProcurementRequest::factory()->create(['school_id' => $school->id]);
-    $document = GeneratedDocument::create([
+    $document = ProcurementDocument::create([
         'procurement_request_id' => $request->id,
         'document_type' => 'purchase_order',
-        'file_path' => 'documents/po-88881111.pdf',
-        'download_token' => 'token-abc-123',
-        'generated_at' => now(),
+        'document_number' => 'PO-88881111',
+        'document_date' => now()->toDateString(),
+        'issued_at' => now(),
     ]);
 
     actingAs($superadmin);

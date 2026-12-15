@@ -33,7 +33,7 @@ class Notification extends Model
         'verified',
         'rejected',
         'needs_revision',
-        'supplier_assigned',
+        'subsidiary_assigned',
         'negotiation_offer',
         'negotiation_accepted',
         'negotiation_rejected',

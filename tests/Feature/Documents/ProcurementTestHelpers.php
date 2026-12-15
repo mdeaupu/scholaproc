@@ -5,7 +5,6 @@ use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\SchoolSetting;
 use App\Models\Subsidiary;
-use App\Models\Supplier;
 use App\Models\User;
 
 function readyProcurement(array $overrides = []): ProcurementRequest
@@ -15,7 +14,6 @@ function readyProcurement(array $overrides = []): ProcurementRequest
 
     $procurement = ProcurementRequest::factory()->create(array_merge([
         'status' => ProcurementRequest::STATUS_SUBMITTED,
-        'supplier_id' => Supplier::factory(),
         'subsidiary_id' => $subsidiary->id,
         'is_taxable' => true,
         'ppn_rate' => 11.00,
@@ -60,7 +58,7 @@ function readyProcurement(array $overrides = []): ProcurementRequest
         'nip' => '19800101 200501 1 001',
     ])->all());
 
-    return $procurement->fresh(['school.setting', 'supplier', 'items', 'signatories', 'documents']);
+    return $procurement->fresh(['school.setting', 'items', 'signatories', 'documents']);
 }
 
 function makeUser(): User

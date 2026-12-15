@@ -57,7 +57,7 @@ class NotificationContentBuilder
             .'Silakan perbaiki dan ajukan kembali.';
     }
 
-    public static function buildSupplierAssigned(ProcurementRequest $request): string
+    public static function buildSubsidiaryAssigned(ProcurementRequest $request): string
     {
         $schoolName = $request->school->name ?? 'Sekolah';
         $subsidiaryName = $request->subsidiary?->name ?? 'Anak Perusahaan';
@@ -226,7 +226,7 @@ class NotificationContentBuilder
     {
         $schoolName = $request->school->name ?? 'Sekolah';
         $categoryName = $request->packageCategory->name ?? '-';
-        $documentCount = $request->generatedDocuments()->count();
+        $documentCount = $request->documents()->active()->count();
 
         return "Dokumen pengadaan telah tersedia untuk diunduh.\n\n"
             ."Sekolah: {$schoolName}\n"

@@ -4,7 +4,6 @@ use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
 use App\Models\School;
 use App\Models\Subsidiary;
-use App\Models\Supplier;
 use App\Models\TaxRule;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -392,8 +391,6 @@ test('isReadyForDocumentGeneration tervalidasi jika semua syarat terpenuhi', fun
 
     $subsidiary = Subsidiary::factory()->create();
     $procurement->assignSubsidiary($subsidiary, User::factory()->admin()->create());
-    $supplier = Supplier::factory()->create();
-    $procurement->supplier_id = $supplier->id;
     $procurement->save();
 
     $item->update(['official_price' => 50000]);

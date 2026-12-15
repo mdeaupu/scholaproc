@@ -41,7 +41,7 @@ class ProcurementNumberGenerator
             default => 'DOC',
         };
 
-        $supplierCode = Str::slug($procurement->supplier->company_name ?? 'SUPPLIER', '-');
+        $supplierCode = Str::slug($procurement->subsidiary->name ?? 'SUBSIDIARY', '-');
         $year = date('Y');
 
         return "{$seq}/{$supplierCode}/{$code}/{$year}";

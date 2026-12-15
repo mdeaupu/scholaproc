@@ -3,7 +3,7 @@
 namespace App\Livewire\Dashboard;
 
 use App\Models\BudgetYear;
-use App\Models\GeneratedDocument;
+use App\Models\ProcurementDocument;
 use App\Models\ProcurementRequest;
 use App\Models\School;
 use App\Models\User;
@@ -48,7 +48,7 @@ class SuperAdminDashboard extends Component
             'statusBreakdown' => $statusBreakdown,
             'grandTotalEstimated' => ProcurementRequest::sumEstimatedAmount($filteredRequests()),
             'grandTotalOfficial' => ProcurementRequest::sumOfficialAmount($filteredRequests()),
-            'totalDocuments' => GeneratedDocument::whereHas('procurementRequest', $filteredRequests)->count(),
+            'totalDocuments' => ProcurementDocument::whereHas('procurementRequest', $filteredRequests)->whereNotNull('issued_at')->count(),
             'recentActivity' => Activity::with('causer')->latest()->take(8)->get(),
             'budgetYears' => BudgetYear::orderByDesc('name')->get(['id', 'name', 'is_active']),
             'schools' => School::where('status', 'active')->orderBy('name')->get(['id', 'name']),

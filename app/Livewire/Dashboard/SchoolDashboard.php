@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Dashboard;
 
-use App\Models\GeneratedDocument;
 use App\Models\Notification;
+use App\Models\ProcurementDocument;
 use App\Models\PackageCategory;
 use App\Models\ProcurementNegotiation;
 use App\Models\ProcurementRequest;
@@ -228,9 +228,10 @@ class SchoolDashboard extends Component
             'paymentPendingCount' => (int) (($statusCounts[ProcurementRequest::STATUS_INVOICED] ?? 0) + ($statusCounts[ProcurementRequest::STATUS_PAYMENT_PENDING] ?? 0)),
             'recentRequests' => (clone $schoolRequests)->with(['items', 'packageCategory'])->latest()->take(5)->get(),
             'recentDocuments' => $school
-                ? GeneratedDocument::whereHas('procurementRequest', fn ($query) => $query->where('school_id', $school->id))
+                ? ProcurementDocument::whereHas('procurementRequest', fn ($query) => $query->where('school_id', $school->id))
                     ->with('procurementRequest')
-                    ->latest('generated_at')
+                    ->whereNotNull('issued_at')
+                    ->latest('issued_at')
                     ->take(5)
                     ->get()
                 : collect(),

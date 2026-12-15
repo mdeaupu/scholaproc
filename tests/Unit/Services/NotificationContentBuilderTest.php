@@ -59,10 +59,10 @@ test('buildRejected contains rejection reason', function () {
     expect($message)->toContain('Silakan perbaiki pengajuan');
 });
 
-test('buildSupplierAssigned contains anak perusahaan info', function () {
+test('buildSubsidiaryAssigned contains anak perusahaan info', function () {
     $pr = createBuilderProcurementWithRelations();
 
-    $message = NotificationContentBuilder::buildSupplierAssigned($pr);
+    $message = NotificationContentBuilder::buildSubsidiaryAssigned($pr);
 
     expect($message)->toContain('SMP Negeri 1 Jakarta');
     expect($message)->toContain('PT Anak Perusahaan Maju');

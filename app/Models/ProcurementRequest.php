@@ -419,7 +419,7 @@ class ProcurementRequest extends Model
 
         DB::afterCommit(function () use ($actor): void {
             try {
-                $this->notifySupplierAssigned($actor);
+                $this->notifySubsidiaryAssigned($actor);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::report($e);
             }
@@ -647,7 +647,7 @@ class ProcurementRequest extends Model
 
         DB::afterCommit(function () use ($actor): void {
             try {
-                $this->notifySupplierAssigned($actor);
+                $this->notifySubsidiaryAssigned($actor);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::report($e);
             }
@@ -679,11 +679,6 @@ class ProcurementRequest extends Model
         return $this->hasMany(ProcurementDocument::class);
     }
 
-    public function supplier(): BelongsTo
-    {
-        return $this->belongsTo(Supplier::class);
-    }
-
     public function officialDocuments(): HasMany
     {
         return $this->documents();
@@ -697,11 +692,6 @@ class ProcurementRequest extends Model
     public function histories(): HasMany
     {
         return $this->hasMany(ProcurementRequestHistory::class);
-    }
-
-    public function generatedDocuments(): HasMany
-    {
-        return $this->hasMany(GeneratedDocument::class);
     }
 
     public function notifications(): HasMany
@@ -1904,11 +1894,6 @@ class ProcurementRequest extends Model
         return (float) $this->items()->sum(DB::raw('quantity * official_price'));
     }
 
-    public function hasSupplier(): bool
-    {
-        return ! empty($this->supplier_id);
-    }
-
     public function hasSubsidiary(): bool
     {
         return ! empty($this->subsidiary_id);
@@ -2013,8 +1998,7 @@ class ProcurementRequest extends Model
 
     public function isReadyForDocumentGeneration(): bool
     {
-        return $this->hasSupplier()
-            && $this->hasSubsidiary()
+        return $this->hasSubsidiary()
             && $this->hasSignatories()
             && $this->hasOfficialPrices();
     }
@@ -2065,9 +2049,9 @@ class ProcurementRequest extends Model
         $this->getNotificationService()->notify($this, 'needs_revision', ['reason' => $reason], auth()->user());
     }
 
-    public function notifySupplierAssigned(?User $actor = null): void
+    public function notifySubsidiaryAssigned(?User $actor = null): void
     {
-        $this->getNotificationService()->notify($this, 'supplier_assigned', [], $actor ?? auth()->user());
+        $this->getNotificationService()->notify($this, 'subsidiary_assigned', [], $actor ?? auth()->user());
     }
 
     public function notifyCancelled(string $reason, ?User $actor = null): void

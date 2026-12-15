@@ -58,16 +58,16 @@ describe('ProcurementRequest - kalkulasi subtotal & pajak', function () {
 
 describe('ProcurementRequest - kesiapan generate dokumen', function () {
 
-    it('isReadyForDocumentGeneration = true kalau supplier, signatory, dan harga resmi lengkap', function () {
+    it('isReadyForDocumentGeneration = true kalau subsidiary, signatory, dan harga resmi lengkap', function () {
         $procurement = readyProcurement();
 
         expect($procurement->isReadyForDocumentGeneration())->toBeTrue();
     });
 
-    it('isReadyForDocumentGeneration = false kalau belum ada supplier', function () {
-        $procurement = readyProcurement(['supplier_id' => null]);
+    it('isReadyForDocumentGeneration = false kalau belum ada subsidiary', function () {
+        $procurement = readyProcurement(['subsidiary_id' => null]);
 
-        expect($procurement->hasSupplier())->toBeFalse()
+        expect($procurement->hasSubsidiary())->toBeFalse()
             ->and($procurement->isReadyForDocumentGeneration())->toBeFalse();
     });
 

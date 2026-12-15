@@ -243,7 +243,7 @@ class NotificationService
                 $request,
                 $context['reason'] ?? ''
             ),
-            'supplier_assigned' => NotificationContentBuilder::buildSupplierAssigned($request),
+            'subsidiary_assigned' => NotificationContentBuilder::buildSubsidiaryAssigned($request),
             'negotiation_started' => NotificationContentBuilder::buildNegotiationStarted($request),
             'negotiation_offer' => NotificationContentBuilder::buildNegotiationOffer(
                 $request,

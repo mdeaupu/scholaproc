@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\GeneratedDocument;
 use App\Models\ProcurementDocument;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
@@ -17,22 +16,6 @@ beforeEach(function () {
     Storage::fake();
     Storage::fake('local');
     Storage::fake('public');
-});
-
-test('downloadUrl returns the stored local file path', function () {
-    Storage::fake('local');
-    $procurement = ProcurementRequest::factory()->create();
-
-    Storage::disk('local')->put('temp/cover-'.$procurement->uuid.'.pdf', '%PDF-fake');
-
-    $document = GeneratedDocument::create([
-        'procurement_request_id' => $procurement->id,
-        'document_type' => 'cover',
-        'file_path' => 'temp/cover-'.$procurement->uuid.'.pdf',
-        'download_token' => Str::random(64),
-    ]);
-
-    expect(file_exists($document->downloadUrl()))->toBeTrue();
 });
 
 test('document is voided and re-issued with new version after subsidiary correction', function () {

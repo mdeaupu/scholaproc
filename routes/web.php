@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ProcurementDocumentController;
 use App\Http\Controllers\ReportController;
 use App\Livewire\Admin\AdminCreate;
@@ -98,10 +97,6 @@ Route::middleware('auth')->group(function () {
             '/{procurementRequest}/documents/{document}/download',
             [ProcurementDocumentController::class, 'download']
         )->name('documents.download');
-    });
-
-    Route::prefix('documents')->name('documents.')->group(function () {
-        Route::get('/download/{document:download_token}', [DocumentController::class, 'download'])->name('download');
     });
 
     Route::middleware('auth')->prefix('notifications')->name('notifications.')->group(function () {

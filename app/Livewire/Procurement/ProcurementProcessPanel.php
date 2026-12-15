@@ -4,7 +4,6 @@ namespace App\Livewire\Procurement;
 
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
-use App\Models\Supplier;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -61,7 +60,7 @@ class ProcurementProcessPanel extends Component
             403
         );
 
-        $procurementRequest->load(['items.unit', 'items.negotiations', 'histories.createdBy', 'school', 'supplier', 'documents', 'generatedDocuments', 'verificationFiles.uploader', 'verifiedBy']);
+        $procurementRequest->load(['items.unit', 'items.negotiations', 'histories.createdBy', 'school', 'documents', 'verificationFiles.uploader', 'verifiedBy']);
         $this->procurementRequest = $procurementRequest;
         $this->items = $procurementRequest->items;
 
@@ -146,39 +145,6 @@ class ProcurementProcessPanel extends Component
         }
     }
 
-    public function assignSupplier()
-    {
-        $this->authorizeAdminCvOrOwner();
-
-        $this->validate([
-            'supplierId' => 'required|exists:suppliers,id',
-        ]);
-
-        $supplier = Supplier::findOrFail($this->supplierId);
-
-        try {
-            DB::transaction(function () use ($supplier) {
-                $this->procurementRequest->assignSupplier($supplier, auth()->user());
-                $this->procurementRequest->documents()->updateOrCreate(
-                    ['document_type' => 'purchase_order'],
-                    [
-                        'document_number' => 'DRAFT-SPK/'.$this->procurementRequest->id.'/'.date('Y'),
-                        'document_date' => now()->toDateString(),
-                    ]
-                );
-            });
-
-            $this->procurementRequest->load(['supplier', 'documents']);
-            $this->procurementRequest->refresh();
-            $this->procurementRequest->notifySupplierAssigned();
-
-            $this->success("Supplier {$supplier->company_name} ditunjuk dan Draft Surat Pesanan berhasil dibuat.");
-            $this->supplierModal = false;
-        } catch (Exception $e) {
-            $this->error($e->getMessage());
-        }
-    }
-
     public function markItemsPrepared()
     {
         $this->authorizeAdminCvOrOwner();
@@ -198,7 +164,7 @@ class ProcurementProcessPanel extends Component
 
         try {
             $this->procurementRequest->complete(auth()->user());
-            $this->success('Proses pengadaan telah selesai dan BAST dapat diterbitkan.');
+            $this->success('Proses pengadaan telah selesai dan kuitansi telah diterbitkan.');
         } catch (Exception $e) {
             $this->error($e->getMessage());
         }
@@ -342,8 +308,8 @@ class ProcurementProcessPanel extends Component
     {
         $this->procurementRequest->refresh();
         $this->procurementRequest->load([
-            'items.unit', 'items.negotiations', 'histories.createdBy', 'school', 'supplier',
-            'documents', 'generatedDocuments', 'verificationFiles.uploader', 'verifiedBy',
+            'items.unit', 'items.negotiations', 'histories.createdBy', 'school',
+            'documents', 'verificationFiles.uploader', 'verifiedBy',
         ]);
         $this->items = $this->procurementRequest->items;
         $this->isTaxable = (bool) $this->procurementRequest->is_taxable;
@@ -369,7 +335,6 @@ class ProcurementProcessPanel extends Component
             ->values();
 
         return view('livewire.procurement.procurement-process-panel', [
-            'suppliers' => Supplier::all(),
             'histories' => $sortedHistories,
             'negotiationProgress' => $this->procurementRequest->negotiationProgress(),
         ])->layout('layouts.app');

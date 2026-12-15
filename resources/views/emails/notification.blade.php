@@ -43,8 +43,8 @@
                     <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #555;">
                         @foreach ($documents as $doc)
                             <li style="margin-bottom: 4px;">
-                                {{ \App\Models\GeneratedDocument::typeLabel($doc->document_type) }}
-                                — <a href="{{ route('documents.download', $doc->download_token) }}" style="color: #0046FF; text-decoration: none;">Unduh</a>
+                                {{ \App\Models\ProcurementDocument::documentTypeLabel($doc->document_type) }}
+                                — <a href="{{ route('procurement.documents.download', ['procurementRequest' => $doc->procurement_request_id, 'document' => $doc->id]) }}" style="color: #0046FF; text-decoration: none;">Unduh</a>
                             </li>
                         @endforeach
                     </ul>

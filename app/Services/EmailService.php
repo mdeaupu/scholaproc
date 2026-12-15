@@ -58,7 +58,7 @@ class EmailService
             'verified' => 'Pengajuan Terverifikasi',
             'rejected' => 'Pengajuan Ditolak',
             'needs_revision' => 'Perlu Revisi',
-            'supplier_assigned' => 'Penugasan Anak Perusahaan',
+            'subsidiary_assigned' => 'Penugasan Anak Perusahaan',
             'negotiation_offer' => 'Tawaran Harga',
             'negotiation_accepted' => 'Tawaran Diterima',
             'negotiation_rejected' => 'Tawaran Ditolak',

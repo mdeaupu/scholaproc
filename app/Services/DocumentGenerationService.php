@@ -88,7 +88,7 @@ class DocumentGenerationService
 
             $identity = $this->completeIdentitySnapshot(
                 $request->subsidiary_snapshot ?? [],
-                $request->subsidiary?->documentIdentitySnapshot() ?? []
+                []
             );
             if (! $identity) {
                 throw new LogicException('Snapshot identitas Anak Perusahaan tidak tersedia.');
@@ -611,26 +611,6 @@ class DocumentGenerationService
 
     private function syncLetterheadFromMaster(ProcurementRequest $request, array $identity): array
     {
-        $path = $identity['letterhead_path'] ?? null;
-        $disk = Storage::disk('public');
-
-        $pathMissing = ! is_string($path) || $path === '' || ! $disk->exists($path);
-
-        if ($pathMissing && $request->subsidiary) {
-            $masterPath = $request->subsidiary->letterhead_path ?? null;
-            if (is_string($masterPath) && $masterPath !== '' && $disk->exists($masterPath)) {
-                $identity['letterhead_path'] = $masterPath;
-                $identity['letterhead_url'] = $disk->url($masterPath);
-
-                if (is_array($request->subsidiary_snapshot)) {
-                    $snapshot = $request->subsidiary_snapshot;
-                    $snapshot['letterhead_path'] = $masterPath;
-                    $snapshot['letterhead_url'] = $disk->url($masterPath);
-                    $request->subsidiary_snapshot = $snapshot;
-                }
-            }
-        }
-
         return $identity;
     }
 
@@ -738,15 +718,6 @@ class DocumentGenerationService
      */
     private function completeIdentitySnapshot(array $captured, array $current): array
     {
-        foreach ($current as $key => $value) {
-            if (! array_key_exists($key, $captured)
-                || $captured[$key] === null
-                || $captured[$key] === ''
-                || ($key === 'legal_documents' && $captured[$key] === [])) {
-                $captured[$key] = $value;
-            }
-        }
-
         return $captured;
     }
 

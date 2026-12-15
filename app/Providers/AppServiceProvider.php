@@ -2,13 +2,11 @@
 
 namespace App\Providers;
 
-use App\Models\GeneratedDocument;
 use App\Models\Notification;
 use App\Models\ProcurementNegotiation;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementVerificationFile;
 use App\Models\User;
-use App\Observers\GeneratedDocumentObserver;
 use App\Observers\NotificationObserver;
 use App\Observers\ProcurementNegotiationObserver;
 use App\Observers\ProcurementRequestObserver;
@@ -36,7 +34,6 @@ class AppServiceProvider extends ServiceProvider
             return $user->isSchool();
         });
 
-        GeneratedDocument::observe(GeneratedDocumentObserver::class);
         Notification::observe(NotificationObserver::class);
         ProcurementNegotiation::observe(ProcurementNegotiationObserver::class);
         ProcurementRequest::observe(ProcurementRequestObserver::class);

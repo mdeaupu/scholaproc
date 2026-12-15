@@ -95,20 +95,20 @@ test('notify sends to school for rejected event', function () {
     expect($inApp->event_type)->toBe('rejected');
 });
 
-test('notify sends to school for supplier_assigned event', function () {
+test('notify sends to school for subsidiary_assigned event', function () {
     $pr = createServicePrWithSchool();
     $service = new NotificationService;
 
-    $service->notify($pr, 'supplier_assigned');
+    $service->notify($pr, 'subsidiary_assigned');
 
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
     $inApp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_IN_APP)->first());
 
-    // supplier_assigned bukan whitelist WhatsApp
+    // subsidiary_assigned bukan whitelist WhatsApp
     expect($whatsapp)->toBeNull();
     expect($inApp)->not->toBeNull();
     expect($inApp->recipient)->toBe(Notification::AUDIENCE_SCHOOL);
-    expect($inApp->event_type)->toBe('supplier_assigned');
+    expect($inApp->event_type)->toBe('subsidiary_assigned');
 });
 
 test('notify sends to school for items_prepared event', function () {

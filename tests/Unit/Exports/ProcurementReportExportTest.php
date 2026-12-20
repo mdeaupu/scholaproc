@@ -5,6 +5,7 @@ use App\Exports\Reports\ProcurementByStatusExport;
 use App\Exports\Reports\ProcurementBySubsidiaryExport;
 use App\Exports\Reports\ProcurementSummaryExport;
 use App\Exports\Reports\ProcurementTransactionExport;
+use Illuminate\Support\Carbon;
 
 uses()->group('unit');
 
@@ -55,11 +56,12 @@ it('sheet ringkasan menaruh sumber di kolom pertama dan nilai di kolom kedua', f
     $values = $rows->pluck(1, 0);
 
     expect($values['Jumlah Transaksi'])->toBe(10)
-        ->and($values['Total Estimasi'])->toBe('Rp 12.500.000')
-        ->and($values['Total Resmi'])->toBe('Rp 11.000.000')
-        ->and($values['Penghematan (Estimasi - Resmi)'])->toBe('Rp 1.500.000')
-        ->and($values['Rata-rata Nilai per Transaksi'])->toBe('Rp 1.100.000')
-        ->and($values['Transaksi Selesai (%)'])->toBe(40.0);
+        ->and($values['Total Estimasi'])->toBe(12500000.0)
+        ->and($values['Total Resmi'])->toBe(11000000.0)
+        ->and($values['Penghematan (Estimasi - Resmi)'])->toBe(1500000.0)
+        ->and($values['Rata-rata Nilai per Transaksi'])->toBe(1100000.0)
+        ->and($values['Transaksi Selesai (%)'])->toBe(0.4)
+        ->and($values['Transaksi Ditolak (%)'])->toBe(0.1);
 });
 
 it('sheet ringkasan tidak membagi dengan nol saat tidak ada transaksi', function () {
@@ -90,13 +92,14 @@ it('sheet transaksi memberi nomor urut, mengurutkan tanggal, dan menghitung seli
     expect($rows->first()[1])->toBe('No. Pengajuan')
         ->and($body->first()[0])->toBe(1)
         ->and($body->last()[0])->toBe(2)
-        ->and($body->first()[2])->toBe('05/03/2026')
-        ->and($body->last()[2])->toBe('10/04/2026')
+        ->and($body->first()[2])->toBeInstanceOf(Carbon::class)
+        ->and($body->first()[2]->format('d/m/Y'))->toBe('05/03/2026')
+        ->and($body->last()[2]->format('d/m/Y'))->toBe('10/04/2026')
         ->and($body->first()[5])->toBe('-')
         ->and($body->last()[5])->toBe('PT Sinar Jaya')
-        ->and($body->first()[12])->toBe('Rp 1.000.000')
-        ->and($body->first()[13])->toBe('Rp 900.000')
-        ->and($body->first()[14])->toBe('Rp 100.000');
+        ->and($body->first()[12])->toBe(1000000.0)
+        ->and($body->first()[13])->toBe(900000.0)
+        ->and($body->first()[14])->toBe(100000.0);
 });
 
 it('sheet transaksi memakai tanggal dibuat saat tanggal pengajuan kosong', function () {
@@ -104,31 +107,43 @@ it('sheet transaksi memakai tanggal dibuat saat tanggal pengajuan kosong', funct
         transactionFixture(['requested_at' => null]),
     ])))->rows();
 
-    expect($rows->get(1)[2])->toBe('01/03/2026');
+    expect($rows->get(1)[2])->toBeInstanceOf(Carbon::class)
+        ->and($rows->get(1)[2]->format('d/m/Y'))->toBe('01/03/2026');
+});
+
+it('sheet transaksi kembali null bila tanggal kosong', function () {
+    $rows = (new ProcurementTransactionExport(collect([
+        transactionFixture(['requested_at' => null, 'created_at' => null]),
+    ])))->rows();
+
+    expect($rows->get(1)[2])->toBeNull();
 });
 
 it('sheet transaksi tetap menulis header walau tidak ada data', function () {
     $rows = (new ProcurementTransactionExport(collect()))->rows();
 
     expect($rows)->toHaveCount(1)
-        ->and($rows->first()[0])->toBe('No');
+        ->and($rows->first()[0])->toBe('No.');
 });
 
-it('sheet transaksi menambahkan catatan saat detail dipotong', function () {
-    $rows = (new ProcurementTransactionExport(collect([
+it('sheet transaksi menandai truncation via isTruncated dan truncationNote', function () {
+    $export = new ProcurementTransactionExport(collect([
         transactionFixture(),
-    ]), 3))->rows();
+    ]), 3);
 
-    expect($rows)->toHaveCount(3)
-        ->and($rows->last()[1])->toContain('menampilkan 1 dari 3 transaksi detail');
+    expect($export->isTruncated())->toBeTrue();
+    expect($export->truncationNote())->toContain('menampilkan 1 dari 3 transaksi detail');
+    expect($export->dataRowCount())->toBe(1);
 });
 
-it('sheet transaksi tanpa catatan ketika seluruh baris ditampilkan', function () {
-    $rows = (new ProcurementTransactionExport(collect([
+it('sheet transaksi tidak truncation ketika seluruh baris ditampilkan', function () {
+    $export = new ProcurementTransactionExport(collect([
         transactionFixture(),
-    ]), 1))->rows();
+    ]), 1);
 
-    expect($rows)->toHaveCount(2);
+    expect($export->isTruncated())->toBeFalse();
+    expect($export->truncationNote())->toBeNull();
+    expect($export->dataRowCount())->toBe(1);
 });
 
 it('sheet per sekolah menambahkan penghematan dan urut dari data model', function () {
@@ -149,9 +164,9 @@ it('sheet per sekolah menambahkan penghematan dan urut dari data model', functio
     expect($rows->first()[1])->toBe('Sekolah')
         ->and($rows->get(1)[0])->toBe(1)
         ->and($rows->get(1)[4])->toBe(60)
-        ->and($rows->get(1)[5])->toBe('Rp 3.000.000')
-        ->and($rows->get(1)[6])->toBe('Rp 2.700.000')
-        ->and($rows->get(1)[7])->toBe('Rp 300.000');
+        ->and($rows->get(1)[5])->toBe(3000000.0)
+        ->and($rows->get(1)[6])->toBe(2700000.0)
+        ->and($rows->get(1)[7])->toBe(300000.0);
 });
 
 it('sheet per subsidiary memakai nama perusahaan dan jumlah selesai', function () {
@@ -169,11 +184,11 @@ it('sheet per subsidiary memakai nama perusahaan dan jumlah selesai', function (
 
     expect($rows->first()[1])->toBe('Anak Perusahaan')
         ->and($rows->get(1)[1])->toBe('PT Sinar Jaya')
-        ->and($rows->get(1)[6])->toBe('Rp 50.000')
+        ->and($rows->get(1)[6])->toBe(50000.0)
         ->and($rows->get(1)[7])->toBe(1);
 });
 
-it('sheet per status menghitung persentase terhadap total transaksi', function () {
+it('sheet per status menghitung persentase sebagai rasio 0-1', function () {
     $rows = (new ProcurementByStatusExport(collect([
         ['status' => 'draft', 'label' => 'Draft', 'total_transactions' => 2, 'total_quantity' => 10, 'total_estimated' => 100_000, 'total_official' => 90_000],
         ['status' => 'completed', 'label' => 'Selesai', 'total_transactions' => 3, 'total_quantity' => 30, 'total_estimated' => 300_000, 'total_official' => 280_000],
@@ -185,7 +200,7 @@ it('sheet per status menghitung persentase terhadap total transaksi', function (
         ->and($rows->get(1)[4])->toBe(40.0)
         ->and($rows->get(2)[4])->toBe(60.0)
         ->and($rows->get(3)[3])->toBe(0)
-        ->and($rows->get(3)[6])->toBe('Rp 0');
+        ->and($rows->get(3)[6])->toBe(0.0);
 });
 
 it('sheet per status tidak membagi dengan nol saat belum ada transaksi', function () {
@@ -194,6 +209,21 @@ it('sheet per status tidak membagi dengan nol saat belum ada transaksi', functio
     ])))->rows();
 
     expect($rows->get(1)[4])->toBe(0.0);
+});
+
+it('sanitizeText melindungi placeholder "-" dari diubah', function () {
+    $export = new ProcurementSummaryExport(summaryFixture());
+    $ref = new ReflectionMethod($export, 'sanitizeText');
+    $ref->setAccessible(true);
+
+    expect($ref->invoke($export, '-'))->toBe('-');
+    expect($ref->invoke($export, 'normal text'))->toBe('normal text');
+    expect($ref->invoke($export, '=SUM(A1:A2)'))->toBe("'=SUM(A1:A2)");
+    expect($ref->invoke($export, '+123'))->toBe("'+123");
+    expect($ref->invoke($export, '-100'))->toBe("'-100");
+    expect($ref->invoke($export, '@D2'))->toBe("'@D2");
+    expect($ref->invoke($export, "\tinjection"))->toBe("'\tinjection");
+    expect($ref->invoke($export, "\rinjection"))->toBe("'\rinjection");
 });
 
 it('setiap export memberi judul tab yang singkat dan unik', function () {
@@ -210,5 +240,30 @@ it('setiap export memberi judul tab yang singkat dan unik', function () {
 
     foreach ($titles as $title) {
         expect(strlen($title))->toBeLessThanOrEqual(31);
+    }
+});
+
+it('setiap export memiliki skema kolom yang valid', function () {
+    $exports = [
+        new ProcurementSummaryExport(summaryFixture()),
+        new ProcurementTransactionExport(collect()),
+        new ProcurementBySchoolExport(collect()),
+        new ProcurementBySubsidiaryExport(collect()),
+        new ProcurementByStatusExport(collect()),
+    ];
+
+    foreach ($exports as $export) {
+        $columns = $export->columns();
+        expect($columns)->not->toBeEmpty();
+
+        foreach ($columns as $column) {
+            expect($column)->toHaveKeys(['key', 'label', 'type', 'width', 'align', 'wrap']);
+            expect(in_array($column['type'], ['string', 'money', 'integer', 'percent', 'date', 'text_wrap'], true))->toBeTrue();
+            expect(in_array($column['align'], ['left', 'center', 'right'], true))->toBeTrue();
+        }
+
+        // Header baris harus cocok dengan jumlah kolom
+        $rows = $export->rows();
+        expect($rows->first())->toHaveCount(count($columns));
     }
 });

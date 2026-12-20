@@ -192,7 +192,10 @@ class ReportFilter
             return 'Semua-Periode';
         }
 
-        return trim(($from ?? 'awal').'-'.($to ?? 'akhir'));
+        $suffix = trim(($from ?? 'awal').'-'.($to ?? 'akhir'));
+
+        // Hapus karakter ilegal untuk nama file agar aman di semua sistem
+        return preg_replace('/[^A-Za-z0-9\-_]/', '', $suffix);
     }
 
     private static function normalizeDate(?string $date): ?string

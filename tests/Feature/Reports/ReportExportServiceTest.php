@@ -44,7 +44,7 @@ describe('ReportExportService - collectData()', function () {
             'filter_description',
             'summary',
             'by_school',
-            'by_supplier',
+            'by_subsidiary',
             'by_status',
             'transactions',
             'transactions_displayed',
@@ -106,12 +106,14 @@ describe('ReportExportService - collectData()', function () {
 
 });
 
-describe('ReportExportService - sheets()', function () {
+describe('ReportExportService - exports()', function () {
 
-    it('menghasilkan lima sheet dengan judul yang sesuai urutan dokumen', function () {
-        $sheets = reportService()->sheets(reportService()->collectData(['period' => 'all']));
+    it('menghasilkan lima export sheet dengan judul yang sesuai urutan dokumen', function () {
+        $exports = reportService()->exports(reportService()->collectData(['period' => 'all']));
 
-        expect($sheets->keys()->all())->toBe([
+        $titles = array_map(fn ($e) => $e->sheetTitle(), $exports);
+
+        expect($titles)->toBe([
             'Ringkasan',
             'Transaksi',
             'Per Sekolah',
@@ -120,14 +122,19 @@ describe('ReportExportService - sheets()', function () {
         ]);
     });
 
-    it('setiap sheet diawali baris header', function () {
-        $sheets = reportService()->sheets(reportService()->collectData(['period' => 'all']));
+    it('setiap export sheet diawali baris header yang sesuai', function () {
+        $exports = reportService()->exports(reportService()->collectData(['period' => 'all']));
 
-        expect($sheets->get('Ringkasan')->first())->toBe(['Keterangan', 'Nilai'])
-            ->and($sheets->get('Transaksi')->first()[1])->toBe('No. Pengajuan')
-            ->and($sheets->get('Per Sekolah')->first()[1])->toBe('Sekolah')
-            ->and($sheets->get('Per Anak Perusahaan')->first()[1])->toBe('Anak Perusahaan')
-            ->and($sheets->get('Per Status')->first()[1])->toBe('Status');
+        $byTitle = [];
+        foreach ($exports as $export) {
+            $byTitle[$export->sheetTitle()] = $export->rows()->first();
+        }
+
+        expect($byTitle['Ringkasan'])->toBe(['Keterangan', 'Nilai'])
+            ->and($byTitle['Transaksi'][1])->toBe('No. Pengajuan')
+            ->and($byTitle['Per Sekolah'][1])->toBe('Sekolah')
+            ->and($byTitle['Per Anak Perusahaan'][1])->toBe('Anak Perusahaan')
+            ->and($byTitle['Per Status'][1])->toBe('Status');
     });
 
 });

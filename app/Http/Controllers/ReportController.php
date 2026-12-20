@@ -37,7 +37,11 @@ class ReportController extends Controller
     {
         abort_unless($request->user()?->isSuperAdmin() || $request->user()?->isAdmin(), 403);
 
-        return $this->reportExportService->exportExcel($request->filters());
+        return $this->reportExportService->exportExcel(
+            $request->filters(),
+            null,
+            $request->user()?->name,
+        );
     }
 
     public function exportPdf(ReportFilterRequest $request): Response

@@ -43,6 +43,41 @@ test('document panel lists the eight expected documents and matches issued reque
         ->assertSee('Belum Tersedia');
 });
 
+test('document panel renders data-preview-url on available rows and download link remains', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+    $request = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+    $document = ProcurementDocument::factory()->create([
+        'procurement_request_id' => $request->id,
+        'document_type' => 'purchase_order',
+        'document_number' => 'SP/1/2026',
+    ]);
+    DB::table('procurement_documents')
+        ->where('id', $document->id)
+        ->update(['issued_at' => now()]);
+
+    Livewire::actingAs($user)
+        ->test(DocumentPanel::class, ['procurementRequest' => $request])
+        ->assertStatus(200)
+        ->assertSee(route('procurement.documents.download', [$request, $document]))
+        ->assertSee(route('procurement.documents.preview', [$request, $document], false))
+        ->assertSee('Dokumen Terkait')
+        ->assertSee('Tersedia')
+        ->assertSee('Belum Tersedia');
+});
+
+test('document panel does not render data-preview-url on unavailable rows', function () {
+    $school = School::factory()->create();
+    $user = User::factory()->school()->create(['school_id' => $school->id]);
+    $request = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+
+    Livewire::actingAs($user)
+        ->test(DocumentPanel::class, ['procurementRequest' => $request])
+        ->assertStatus(200)
+        ->assertDontSee('data-preview-url')
+        ->assertSee('Belum Tersedia');
+});
+
 test('document panel cross-matches all eight document types against issued records', function () {
     $school = School::factory()->create();
     $user = User::factory()->school()->create(['school_id' => $school->id]);

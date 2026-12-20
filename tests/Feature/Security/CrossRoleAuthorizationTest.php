@@ -157,4 +157,35 @@ describe('IDOR lintas sekolah - school A vs school B', function () {
             ->assertForbidden();
     });
 
+    it('sekolah A ditolak mengakses pratinjau dokumen milik sekolah B', function () {
+        $sekolahA = School::factory()->create();
+        $sekolahB = School::factory()->create();
+
+        $userA = securityUser('school', $sekolahA);
+
+        $requestB = ProcurementRequest::factory()->create(['school_id' => $sekolahB->id]);
+
+        Storage::fake('public');
+        $letterheadPath = UploadedFile::fake()->image('kop.png')->store('subsidiary-letterheads', 'public');
+
+        $document = ProcurementDocument::factory()->create([
+            'procurement_request_id' => $requestB->id,
+            'document_type' => 'purchase_order',
+            'document_number' => 'SP/123/2026',
+            'subsidiary_snapshot' => [
+                'name' => 'PT Contoh',
+                'npwp' => '123456789012345',
+                'director_name' => 'Direktur Contoh',
+                'letterhead_path' => $letterheadPath,
+            ],
+        ]);
+        DB::table('procurement_documents')
+            ->where('id', $document->id)
+            ->update(['issued_at' => now()]);
+
+        $this->actingAs($userA)
+            ->get(route('procurement.documents.preview', [$requestB, $document]))
+            ->assertForbidden();
+    });
+
 });

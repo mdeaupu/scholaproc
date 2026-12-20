@@ -37,6 +37,36 @@ class ProcurementDocumentController extends Controller
         ProcurementDocument $document,
         DocumentGenerationService $documents
     ): Response {
+        $pdf = $this->authorizeAndRender($procurementRequest, $document, $documents);
+
+        return $pdf->download($documents->downloadFilename($document));
+    }
+
+    public function preview(
+        ProcurementRequest $procurementRequest,
+        ProcurementDocument $document,
+        DocumentGenerationService $documents
+    ): Response {
+        $pdf = $this->authorizeAndRender($procurementRequest, $document, $documents);
+
+        abort_unless($document->voided_at === null, 404);
+
+        $filename = $documents->downloadFilename($document);
+
+        return $pdf->stream($filename)
+            ->withHeaders([
+                'Content-Disposition' => 'inline; filename='.$filename,
+                'X-Frame-Options' => 'SAMEORIGIN',
+                'Content-Security-Policy' => "frame-ancestors 'self'",
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+    }
+
+    private function authorizeAndRender(
+        ProcurementRequest $procurementRequest,
+        ProcurementDocument $document,
+        DocumentGenerationService $documents
+    ): \Barryvdh\DomPDF\PDF {
         abort_unless($document->procurement_request_id === $procurementRequest->id, 404);
         abort_unless($document->issued_at !== null, 404);
 
@@ -50,8 +80,7 @@ class ProcurementDocumentController extends Controller
 
         $view = $documents->viewFor($document);
         abort_if($view === null, 404, 'Template PDF untuk jenis dokumen ini belum tersedia.');
-        $pdf = Pdf::loadView($view, $documents->viewData($document));
 
-        return $pdf->download($documents->downloadFilename($document));
+        return Pdf::loadView($view, $documents->viewData($document));
     }
 }

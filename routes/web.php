@@ -97,6 +97,10 @@ Route::middleware('auth')->group(function () {
             '/{procurementRequest}/documents/{document}/download',
             [ProcurementDocumentController::class, 'download']
         )->name('documents.download');
+        Route::get(
+            '/{procurementRequest}/documents/{document}/preview',
+            [ProcurementDocumentController::class, 'preview']
+        )->name('documents.preview');
     });
 
     Route::middleware('auth')->prefix('notifications')->name('notifications.')->group(function () {

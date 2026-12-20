@@ -38,7 +38,7 @@ test('statusLabels covers every workflow status', function () {
     $labels = ProcurementRequest::statusLabels();
 
     expect($labels)->toHaveKeys(ProcurementRequest::reportStatuses())
-        ->and($labels)->toHaveCount(15)
+        ->and($labels)->toHaveCount(16)
         ->and(ProcurementRequest::statusLabel('tidak_dikenal'))->toBe('Tidak dikenal');
 });
 
@@ -323,7 +323,7 @@ test('reportByStatus zero fills every workflow status', function () {
 
     $rows = ProcurementRequest::reportByStatus(ProcurementRequest::query());
 
-    expect($rows)->toHaveCount(15)
+    expect($rows)->toHaveCount(16)
         ->and($rows->pluck('status')->all())->toBe(ProcurementRequest::reportStatuses());
 
     $completed = $rows->firstWhere('status', ProcurementRequest::STATUS_COMPLETED);

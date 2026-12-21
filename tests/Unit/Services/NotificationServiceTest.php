@@ -4,8 +4,10 @@ use App\Models\Notification;
 use App\Models\ProcurementRequest;
 use App\Models\School;
 use App\Models\User;
+use App\Services\NotificationContentBuilder;
 use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -186,7 +188,7 @@ test('notify sends to school for completed event', function () {
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
 
     expect($whatsapp->recipient)->toBe('081234567890');
-    expect($whatsapp->message_content)->toContain('PENGADUAN SELESAI');
+    expect($whatsapp->message_content)->toContain('PENGADAAN SELESAI');
 });
 
 test('notify does not create notification for unknown event', function () {
@@ -458,4 +460,123 @@ test('notify prioritizes school phone_number over account phone when both are fi
     $whatsapp = Notification::withoutEvents(fn () => Notification::byChannel(Notification::CHANNEL_WHATSAPP)->first());
     expect($whatsapp)->not->toBeNull();
     expect($whatsapp->recipient)->toBe('081234567890');
+});
+
+test('buildCompleted uses PENGADAAN SELESAI, no PENGADUAN, no raw #id title', function () {
+    $school = School::factory()->create(['name' => 'SD Negeri Contoh', 'phone_number' => '081234567890']);
+    $subsidiary = \App\Models\Subsidiary::factory()->create(['name' => 'CV Mega Setia Abadi']);
+    $pr = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'subsidiary_id' => $subsidiary->id,
+        'grand_total' => 482850,
+    ]);
+
+    $message = NotificationContentBuilder::buildCompleted($pr);
+
+    expect($message)->toContain('PENGADAAN SELESAI');
+    expect($message)->not->toContain('PENGADUAN');
+    expect($message)->not->toContain('#'.$pr->id);
+    expect($message)->toContain('CV Mega Setia Abadi');
+    expect($message)->toContain('SD Negeri Contoh');
+    expect($message)->toContain('Rp 482.850');
+    expect($message)->toContain(route('procurement.show', ['procurementRequest' => $pr->id]));
+});
+
+test('buildDeliveryRecorded uses Indonesian date format and conditional fields', function () {
+    $school = School::factory()->create(['name' => 'SD Negeri Contoh']);
+    $subsidiary = \App\Models\Subsidiary::factory()->create(['name' => 'CV Mega Setia Abadi']);
+    $unit = \App\Models\ItemUnit::factory()->create(['name' => 'pcs']);
+    $pr = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'subsidiary_id' => $subsidiary->id,
+    ]);
+    $pr->items()->create([
+        'line_number' => 1,
+        'item_name' => 'pulpen',
+        'unit_id' => $unit->id,
+        'quantity' => 10,
+    ]);
+
+    $message = NotificationContentBuilder::buildDeliveryRecorded($pr, [
+        'delivery_id' => 5,
+        'delivered_at' => '2026-12-09',
+        'notes' => 'Harap diterima oleh gudang.',
+    ]);
+
+    expect($message)->toContain('PEMBERITAHUAN PENGIRIMAN BARANG');
+    expect($message)->toContain('9 Desember 2026');
+    expect($message)->not->toContain('2026-12-09');
+    expect($message)->toContain('Pulpen — 10');
+    expect($message)->toContain('CV Mega Setia Abadi');
+    expect($message)->toContain('Harap diterima oleh gudang.');
+    expect($message)->not->toContain('Referensi Pengiriman: 5');
+    expect($message)->not->toContain("\n\n\n");
+});
+
+test('buildDeliveryRecorded omits optional blocks when empty', function () {
+    $school = School::factory()->create(['name' => 'SD Negeri Contoh']);
+    $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+    $pr->items()->create([
+        'line_number' => 1,
+        'item_name' => 'ATK',
+        'quantity' => 5,
+    ]);
+
+    $message = NotificationContentBuilder::buildDeliveryRecorded($pr, [
+        'delivery_id' => 1,
+        'delivered_at' => '2026-12-09',
+    ]);
+
+    expect($message)->not->toContain('*Penyedia:*');
+    expect($message)->not->toContain('*Catatan:*');
+    expect($message)->toContain('ATK — 5');
+    expect($message)->not->toContain("\n\n\n");
+});
+
+test('buildSchoolReminderDigest uses PENGINGAT PENGADAAN not PENGINGAT PENGADUAN', function () {
+    $school = School::factory()->create(['name' => 'SD Negeri Contoh']);
+    $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+
+    $message = NotificationContentBuilder::buildSchoolReminderDigest([
+        [
+            'procurementRequest' => $pr,
+            'hours_overdue' => 25,
+            'event_type' => 'delivery_recorded',
+        ],
+    ]);
+
+    expect($message)->toContain('PENGINGAT PENGADAAN');
+    expect($message)->not->toContain('PENGINGAT PENGADUAN');
+});
+
+test('invoice number uses report timezone for timestamp', function () {
+    Carbon::setTestNow(Carbon::create(2026, 12, 20, 23, 40, 20, 'UTC'));
+
+    $school = School::factory()->create(['name' => 'SD Negeri Contoh']);
+    $pr = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'grand_total' => 5000000,
+    ]);
+    $actor = User::factory()->create();
+
+    \App\Models\ProcurementInvoice::create([
+        'procurement_request_id' => $pr->id,
+        'invoice_number' => 'INV-'.$pr->id.'-20261221064020',
+        'invoice_date' => '2026-12-21',
+        'subtotal' => 5000000,
+        'tax_amount' => 0,
+        'total_amount' => 5000000,
+        'tax_snapshot' => [],
+        'price_snapshot' => [],
+        'subsidiary_snapshot' => [],
+        'processed_by' => $actor->id,
+        'processed_at' => now(),
+    ]);
+
+    $pr->loadMissing(['invoice.payment']);
+    $message = NotificationContentBuilder::buildCompleted($pr);
+
+    Carbon::setTestNow(null);
+
+    expect($message)->toContain('INV-'.$pr->id.'-20261221064020');
 });

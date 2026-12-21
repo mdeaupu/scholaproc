@@ -124,10 +124,11 @@ class ProcurementProcessingService
             activity()->performedOn($request)->causedBy($actor)->withProperties(['delivery_id' => $delivery->id])->log('Pengiriman barang dicatat');
 
             try {
-                app(NotificationService::class)->notify($request, 'delivery_recorded', [
-                    'delivery_id' => $delivery->id,
-                    'delivered_at' => $delivery->delivered_at?->toDateString(),
-                ], $actor);
+            app(NotificationService::class)->notify($request, 'delivery_recorded', [
+                'delivery_id' => $delivery->id,
+                'delivered_at' => $delivery->delivered_at?->toIso8601String(),
+                'notes' => $delivery->notes,
+            ], $actor);
             } catch (\Throwable $e) {
                 \Log::warning('Gagal mengirim notifikasi pengiriman dicatat', [
                     'request_id' => $request->id,
@@ -549,7 +550,7 @@ class ProcurementProcessingService
             }
 
             $invoice = $request->invoice()->create([
-                'invoice_number' => 'INV-'.$request->id.'-'.now()->format('YmdHis'),
+                'invoice_number' => 'INV-'.$request->id.'-'.now(config('report.timezone', 'Asia/Jakarta'))->format('YmdHis'),
                 'invoice_date' => now()->toDateString(),
                 'subtotal' => $request->subtotal,
                 'tax_amount' => $request->tax_amount,

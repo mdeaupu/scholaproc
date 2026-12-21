@@ -411,7 +411,7 @@ test('delivery_recorded creates in_app school + WhatsApp school with data-lengka
         ->where('procurement_request_id', $pr->id)
         ->exists())->toBeTrue();
     expect($wa)->not->toBeNull();
-    expect($wa->message_content)->toContain('#'.$pr->id);
+    expect($wa->message_content)->toContain('PEMBERITAHUAN PENGIRIMAN BARANG');
     expect($wa->message_content)->toContain($pr->packageCategory->name ?? '-');
     expect($wa->message_content)->toContain(route('procurement.show', ['procurementRequest' => $pr->id]));
     expect(Notification::where('channel', Notification::CHANNEL_EMAIL)->exists())->toBeFalse();
@@ -436,7 +436,7 @@ test('completed creates in_app school + WhatsApp school with data-lengkap, no em
         ->where('procurement_request_id', $pr->id)
         ->exists())->toBeTrue();
     expect($wa)->not->toBeNull();
-    expect($wa->message_content)->toContain('#'.$pr->id);
+    expect($wa->message_content)->toContain('PENGADAAN SELESAI');
     expect($wa->message_content)->toContain($pr->packageCategory->name ?? '-');
     expect($wa->message_content)->toContain(route('procurement.show', ['procurementRequest' => $pr->id]));
     expect(Notification::where('channel', Notification::CHANNEL_EMAIL)->exists())->toBeFalse();

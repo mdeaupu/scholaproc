@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ItemUnit;
 use App\Models\ProcurementNegotiation;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
@@ -8,6 +9,7 @@ use App\Models\Subsidiary;
 use App\Models\User;
 use App\Services\NotificationContentBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -169,8 +171,10 @@ test('buildCompleted contains grand total', function () {
     expect($message)->toContain('SMP Negeri 1 Jakarta');
     expect($message)->toContain('PT Anak Perusahaan Maju');
     expect($message)->toContain('5.000.000');
-    expect($message)->toContain('Pengadaan telah SELESAI');
-    expect($message)->toContain('Dokumen pengadaan sudah tersedia untuk diunduh');
+    expect($message)->toContain('PENGADAAN SELESAI');
+    expect($message)->not->toContain('PENGADUAN');
+    expect($message)->not->toContain('#'.$pr->id);
+    expect($message)->toContain('Terima kasih atas kepercayaan dan kerja samanya.');
 });
 
 test('buildCancelled contains reference, school, reason, and actor', function () {
@@ -194,4 +198,91 @@ test('buildDocumentGenerated contains school name and document count', function 
     expect($message)->toContain('SMP Negeri 1 Jakarta');
     expect($message)->toContain('Dokumen pengadaan telah tersedia');
     expect($message)->toContain('Silakan unduh melalui sistem pengadaan');
+});
+
+test('buildCompleted shows WIB date for payment_confirmed_at stored in UTC', function () {
+    $school = School::factory()->create(['name' => 'SMP Negeri 1 Jakarta']);
+    $subsidiary = Subsidiary::factory()->create(['name' => 'PT Anak Perusahaan Maju']);
+    $pr = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'subsidiary_id' => $subsidiary->id,
+        'grand_total' => 5000000,
+    ]);
+    $actor = User::factory()->create();
+
+    $invoice = \App\Models\ProcurementInvoice::create([
+        'procurement_request_id' => $pr->id,
+        'invoice_number' => 'INV-1-20261220234020',
+        'invoice_date' => '2026-12-20',
+        'subtotal' => 5000000,
+        'tax_amount' => 0,
+        'total_amount' => 5000000,
+        'tax_snapshot' => [],
+        'price_snapshot' => [],
+        'subsidiary_snapshot' => [],
+        'processed_by' => $actor->id,
+        'processed_at' => now(),
+    ]);
+    \App\Models\ProcurementPayment::create([
+        'procurement_invoice_id' => $invoice->id,
+        'amount' => 5000000,
+        'method' => 'transfer',
+        'reference' => 'REF-001',
+        'paid_at' => '2026-12-20',
+        'confirmed_at' => Carbon::create(2026, 12, 20, 23, 40, 20, 'UTC'),
+    ]);
+
+    $pr->loadMissing(['invoice.payment']);
+    $message = NotificationContentBuilder::buildCompleted($pr);
+
+    expect($message)->toContain('PENGADAAN SELESAI');
+    expect($message)->toContain('21 Desember 2026');
+    expect($message)->not->toContain('20 Desember 2026');
+});
+
+test('buildDeliveryRecorded converts UTC ISO string to WIB date', function () {
+    $school = School::factory()->create(['name' => 'SMP Negeri 1 Jakarta']);
+    $subsidiary = Subsidiary::factory()->create(['name' => 'PT Anak Perusahaan Maju']);
+    $unit = ItemUnit::factory()->create(['name' => 'pcs']);
+    $pr = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'subsidiary_id' => $subsidiary->id,
+    ]);
+    $pr->items()->create([
+        'line_number' => 1,
+        'item_name' => 'pulpen',
+        'unit_id' => $unit->id,
+        'quantity' => 10,
+    ]);
+    $pr->load('items.unit');
+
+    $message = NotificationContentBuilder::buildDeliveryRecorded($pr, [
+        'delivery_id' => 5,
+        'delivered_at' => '2026-12-20T23:39:00+00:00',
+        'notes' => 'Harap diterima oleh gudang.',
+    ]);
+
+    expect($message)->toContain('PEMBERITAHUAN PENGIRIMAN BARANG');
+    expect($message)->toContain('21 Desember 2026');
+    expect($message)->not->toContain('20 Desember 2026');
+    expect($message)->toContain("\n\n*Daftar Barang*\n• Pulpen — 10 pcs");
+    expect($message)->toContain('*Catatan:* Harap diterima oleh gudang.');
+});
+
+test('buildDeliveryRecorded keeps date-only string in display timezone', function () {
+    $school = School::factory()->create(['name' => 'SMP Negeri 1 Jakarta']);
+    $pr = ProcurementRequest::factory()->create(['school_id' => $school->id]);
+    $pr->items()->create([
+        'line_number' => 1,
+        'item_name' => 'ATK',
+        'quantity' => 5,
+    ]);
+
+    $message = NotificationContentBuilder::buildDeliveryRecorded($pr, [
+        'delivery_id' => 1,
+        'delivered_at' => '2026-12-20',
+    ]);
+
+    expect($message)->toContain('20 Desember 2026');
+    expect($message)->not->toContain('21 Desember 2026');
 });

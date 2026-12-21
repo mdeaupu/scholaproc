@@ -377,7 +377,7 @@ class ReportViewer extends Component
             $perPage,
             $page,
             [
-                'path' => Paginator::resolveCurrentPath(),
+                'path' => $this->safePaginatorPath(Paginator::resolveCurrentPath()),
                 'pageName' => 'page',
             ]
         );
@@ -412,5 +412,17 @@ class ReportViewer extends Component
         }
 
         return $collection;
+    }
+
+    private function safePaginatorPath(?string $path): string
+    {
+        if ($path === null || $path === ''
+            || str_starts_with($path, 'http://')
+            || str_starts_with($path, 'https://')
+            || str_starts_with($path, '/')) {
+            return $path ?? '/';
+        }
+
+        return '/'.$path;
     }
 }

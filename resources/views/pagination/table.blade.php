@@ -16,13 +16,17 @@
                     </svg>
                 </span>
             @else
-                <a href="{{ $paginator->previousPageUrl() }}" rel="prev" aria-label="Halaman sebelumnya"
-                    class="w-8 h-8 inline-flex items-center justify-center rounded-md border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-[#0046FF] transition-colors">
+                <button
+                    type="button"
+                    wire:click="previousPage('{{ $paginator->getPageName() }}')"
+                    wire:loading.attr="disabled"
+                    aria-label="Halaman sebelumnya"
+                    class="w-8 h-8 inline-flex items-center justify-center rounded-md border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-[#0046FF] transition-colors cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                     </svg>
-                </a>
+                </button>
             @endif
 
             @foreach ($elements as $element)
@@ -34,21 +38,29 @@
                             <span aria-current="page"
                                 class="w-8 h-8 inline-flex items-center justify-center rounded-md bg-[#0046FF] text-white text-sm font-semibold">{{ $page }}</span>
                         @else
-                            <a href="{{ $url }}" aria-label="Ke halaman {{ $page }}"
-                                class="w-8 h-8 inline-flex items-center justify-center rounded-md border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 hover:text-[#0046FF] transition-colors">{{ $page }}</a>
+                            <button
+                                type="button"
+                                wire:click="gotoPage({{ $page }}, '{{ $paginator->getPageName() }}')"
+                                wire:key="paginator-{{ $paginator->getPageName() }}-page-{{ $page }}"
+                                aria-label="Ke halaman {{ $page }}"
+                                class="w-8 h-8 inline-flex items-center justify-center rounded-md border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 hover:text-[#0046FF] transition-colors cursor-pointer">{{ $page }}</button>
                         @endif
                     @endforeach
                 @endif
             @endforeach
 
             @if ($paginator->hasMorePages())
-                <a href="{{ $paginator->nextPageUrl() }}" rel="next" aria-label="Halaman berikutnya"
-                    class="w-8 h-8 inline-flex items-center justify-center rounded-md border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-[#0046FF] transition-colors">
+                <button
+                    type="button"
+                    wire:click="nextPage('{{ $paginator->getPageName() }}')"
+                    wire:loading.attr="disabled"
+                    aria-label="Halaman berikutnya"
+                    class="w-8 h-8 inline-flex items-center justify-center rounded-md border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-[#0046FF] transition-colors cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                     </svg>
-                </a>
+                </button>
             @else
                 <span
                     class="w-8 h-8 inline-flex items-center justify-center rounded-md border border-gray-200 text-gray-300 cursor-not-allowed">

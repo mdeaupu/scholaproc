@@ -86,7 +86,8 @@ test('detail stage-gating disables the advanced tabs on a draft request', functi
     Livewire::actingAs($user)
         ->test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
         ->assertSee('Ruang Negosiasi')
-        ->assertSee('Pengiriman & Penerimaan')
+        ->assertSee('Penerimaan')
+        ->assertDontSee('Pengiriman & Penerimaan')
         ->assertSee('Dokumen')
         ->assertSeeHtml('cursor-not-allowed')
         ->assertSeeHtml('disabled')
@@ -100,6 +101,27 @@ test('detail stage-gating disables the advanced tabs on a draft request', functi
         ->and($component->instance()->isTabLocked('dokumen'))->toBeTrue()
         ->and($component->instance()->isTabLocked('informasi'))->toBeFalse()
         ->and($component->instance()->isTabLocked('riwayat'))->toBeFalse();
+});
+
+test('detail tab label is Penerimaan for school and Pengiriman for admin/superadmin', function () {
+    $school = School::factory()->create();
+    $schoolUser = User::factory()->school()->create(['school_id' => $school->id]);
+    $admin = User::factory()->admin()->create();
+    $request = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'status' => ProcurementRequest::STATUS_PRICE_AGREED,
+    ]);
+    ProcurementRequestItem::factory()->create(['procurement_request_id' => $request->id]);
+
+    Livewire::actingAs($schoolUser)
+        ->test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
+        ->assertSee('Penerimaan')
+        ->assertDontSee('Pengiriman & Penerimaan');
+
+    Livewire::actingAs($admin)
+        ->test(ProcurementRequestDetail::class, ['procurementRequest' => $request])
+        ->assertSee('Pengiriman')
+        ->assertDontSee('Pengiriman & Penerimaan');
 });
 
 test('whatsapp guard blocks admin verify when the session is not connected', function () {

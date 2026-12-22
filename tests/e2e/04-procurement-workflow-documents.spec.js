@@ -108,7 +108,7 @@ test.describe("Alur Kerja Pengadaan & Dokumen (Admin <-> Sekolah)", () => {
         }
 
         const pengirimanTab = page.getByRole("button", {
-            name: /Pengiriman & Penerimaan/i,
+            name: /^Penerimaan$/i,
         });
         if ((await pengirimanTab.count()) > 0 && (await pengirimanTab.isEnabled())) {
             await pengirimanTab.click();
@@ -134,7 +134,7 @@ test.describe("Alur Kerja Pengadaan & Dokumen (Admin <-> Sekolah)", () => {
         await openLatestProcurementDetail(page);
 
         const pengirimanTab = page.getByRole("button", {
-            name: /Pengiriman & Penerimaan/i,
+            name: /^Pengiriman$/i,
         });
         if ((await pengirimanTab.count()) > 0 && (await pengirimanTab.isEnabled())) {
             await pengirimanTab.click();

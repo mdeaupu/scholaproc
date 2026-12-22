@@ -32,7 +32,7 @@
         $tabs = [
             ['key' => 'informasi', 'label' => 'Informasi & Barang', 'icon' => 'o-information-circle'],
             ['key' => 'negosiasi', 'label' => 'Ruang Negosiasi', 'icon' => 'o-chat-bubble-left-right'],
-            ['key' => 'pengiriman', 'label' => 'Pengiriman & Penerimaan', 'icon' => 'o-truck'],
+            ['key' => 'pengiriman', 'label' => $isSchool ? 'Penerimaan' : 'Pengiriman', 'icon' => 'o-truck'],
             ['key' => 'dokumen', 'label' => 'Dokumen', 'icon' => 'o-document-text'],
             ['key' => 'riwayat', 'label' => 'Riwayat Aktivitas', 'icon' => 'o-clock'],
         ];
@@ -274,7 +274,7 @@
                     'type' => 'done',
                     'title' => 'Negosiasi Harga Selesai',
                     'desc' => $isSchool
-                        ? 'Harga resmi telah disepakati. Buka tab Pengiriman & Penerimaan, konfirmasi Kepala Sekolah, lengkapi Pemeriksa Barang, lalu terbitkan Surat Pesanan.'
+                        ? 'Harga resmi telah disepakati. Buka tab Penerimaan, konfirmasi Kepala Sekolah, lengkapi Pemeriksa Barang, lalu terbitkan Surat Pesanan.'
                         : 'Harga resmi telah disepakati. Sistem menunggu Sekolah menerbitkan Surat Pesanan sebelum pemrosesan pengiriman dimulai.',
                 ],
                 default => null,
@@ -294,7 +294,9 @@
                 )
                     => [
                     'type' => 'waiting',
-                    'title' => 'Tahap Pengiriman Belum Dimulai',
+                    'title' => $isSchool
+                        ? 'Tahap Penerimaan Belum Dimulai'
+                        : 'Tahap Pengiriman Belum Dimulai',
                     'desc' =>
                         'Pengiriman dan pencatatan penerimaan barang akan terbuka setelah harga seluruh barang disepakati di Ruang Negosiasi.',
                 ],
@@ -880,7 +882,7 @@
             </div>
         @endif
 
-        {{-- Tab 3: Pengiriman & Penerimaan --}}
+        {{-- Tab 3: Pengiriman (Admin/Superadmin) / Penerimaan (School) --}}
         @if ($activeTab === 'pengiriman')
             <div class="space-y-4">
                 @if ($notice = $tabNotices['pengiriman'] ?? null)

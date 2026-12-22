@@ -499,6 +499,7 @@
 
                 {{-- Verifikasi Draf Sekolah --}}
                 @if ($canRecordDelivery || $pendingReceipts->isNotEmpty())
+                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Tindak Lanjut & Verifikasi Laporan Sekolah</p>
                     <x-mary-card title="Daftar Penerimaan Menunggu Verifikasi" separator :class="$cardClass">
                         @if ($pendingReceipts->isNotEmpty() && !$hasSignatories)
                             <p

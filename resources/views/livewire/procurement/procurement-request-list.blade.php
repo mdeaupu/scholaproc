@@ -133,10 +133,25 @@
     @endphp
 
     <x-mary-card title="Daftar Pengajuan" separator shadow>
-<x-mary-table :headers="$procurementHeaders" :rows="$requests" :sort-by="$sortBy" container-class="overflow-x-auto"
-    class="w-full min-w-[820px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click
-    x-data="{ rowDownX: 0, rowDownY: 0 }"
-    @mousedown="rowDownX = $event.clientX; rowDownY = $event.clientY">
+<div x-data="{ rowDownX: 0, rowDownY: 0, validClick: false }"
+     @mousedown="rowDownX = $event.clientX; rowDownY = $event.clientY"
+     @click.capture="
+         validClick = false;
+         const t = $event.target;
+         validClick = !t?.closest('a, button, input, select, textarea, label, [data-no-row-click]')
+             && Math.hypot($event.clientX - rowDownX, $event.clientY - rowDownY) <= 5
+             && (window.getSelection?.()?.toString() || '').trim().length === 0;
+     "
+     @row-click="
+         if (!validClick) { validClick = false; return; }
+         validClick = false;
+         const row = $event.detail;
+         if (!row || !row.id) { return; }
+         var url = '{{ route('procurement.show', '__ID__') }}'.replace('__ID__', encodeURIComponent(String(row.id)));
+         if (window.Livewire?.navigate) { window.Livewire.navigate(url); } else { window.location.href = url; }
+     ">
+    <x-mary-table :headers="$procurementHeaders" :rows="$requests" :sort-by="$sortBy" container-class="overflow-x-auto"
+        class="w-full min-w-[820px] lg:table-fixed" :no-hover="true" :row-decoration="['hover:bg-slate-50' => fn() => true]" @row-click>
             @scope('cell_no', $request)
                 <span class="text-sm text-gray-400 select-text">{{ $request->row_no }}</span>
             @endscope
@@ -178,32 +193,7 @@
                 </span>
             @endscope
         </x-mary-table>
-
-        <script>
-            (function () {
-                var downX = 0;
-                var downY = 0;
-                document.addEventListener('mousedown', function (e) {
-                    downX = e.clientX;
-                    downY = e.clientY;
-                });
-                document.addEventListener('row-click', function (event) {
-                    var row = event.detail;
-                    if (!row || !row.id) {
-                        return;
-                    }
-                    var target = event.target;
-                    var isInteractive = target ? target.closest('a, button, input, select, textarea, label, [data-no-row-click]') : null;
-                    var isDragged = Math.hypot(event.clientX - downX, event.clientY - downY) > 5;
-                    var hasSelection = (window.getSelection ? (window.getSelection().toString() || '').trim() : '').length > 0;
-                    if (isInteractive || isDragged || hasSelection) {
-                        return;
-                    }
-                    var url = "{{ route('procurement.show', '__ID__') }}".replace('__ID__', row.id);
-                    window.location.href = url;
-                });
-            })();
-        </script>
+</div>
 
         @if ($requests->total() > 0)
             <div

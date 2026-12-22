@@ -166,21 +166,52 @@
     </div>
 
     @if (auth()->user()->isSchool() && auth()->user()->school_id === $procurementRequest->school_id)
+        @php
+            $inspector = $signatories['inspector'] ?? null;
+            $inspectorSaved = filled($inspector?->name) && filled($inspector?->title);
+        @endphp
+
         <x-mary-card title="Penandatanganan & Penerbitan Surat Pesanan" separator :class="$cardClass">
+
             @if ($poIssued)
+                {{-- State 3 — SP sudah terbit: read-only, terkunci, tanpa tombol Ubah --}}
                 <div class="mb-3 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
                     <p class="font-bold">Surat Pesanan telah diterbitkan.</p>
                     <p class="mt-1 text-xs text-emerald-700">Surat Pesanan telah resmi terbit dan siap diproses oleh
                         Admin.</p>
                 </div>
-            @else
-                <p class="mb-3 text-xs text-slate-600">
-                    Kepala Sekolah diisi otomatis dari profil sekolah dan bersifat
-                    <strong>read-only</strong>. Lengkapi Pemeriksa Barang sebelum
-                    menerbitkan Surat Pesanan.
+
+                <div class="space-y-2 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+                    <p class="text-xs font-bold text-gray-700">Kepala Sekolah</p>
+                    <p class="text-sm font-semibold text-slate-900">{{ $headmaster['name'] }}</p>
+                    <p class="text-xs text-slate-500">{{ $headmaster['title'] }}</p>
+                    @if ($headmaster['nip'])
+                        <p class="text-xs text-slate-500">NIP. {{ $headmaster['nip'] }}</p>
+                    @endif
+                    <p class="text-xs text-slate-400 mt-1">Diambil otomatis dari data profil sekolah (database).</p>
+                </div>
+
+                <div class="space-y-2 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+                    <p class="text-xs font-bold text-gray-700">Pemeriksa Barang</p>
+                    <p class="text-sm font-semibold text-slate-900">{{ $inspector?->name ?? '-' }}</p>
+                    <p class="text-xs text-slate-500">{{ $inspector?->title ?? '-' }}</p>
+                    @if ($inspector?->nip)
+                        <p class="text-xs text-slate-500">NIP. {{ $inspector->nip }}</p>
+                    @endif
+                </div>
+
+                <p class="mt-3 text-xs text-slate-400">
+                    <strong>Terkunci —</strong> Surat Pesanan sudah terbit. Data penandatanganan tidak dapat diubah kembali.
                 </p>
 
-                <x-mary-form wire:submit="saveSignatories" class="space-y-3">
+            @elseif ($editingSignatories)
+                {{-- State 2 (edit) — Mengubah penandatanganan: form input + Simpan Perubahan + Batal --}}
+                <p class="mb-3 text-xs text-slate-600">
+                    Ubah data Pemeriksa Barang. Kepala Sekolah diisi otomatis dari profil sekolah dan bersifat
+                    <strong>read-only</strong>.
+                </p>
+
+                <x-mary-form wire:submit="saveSignatories" wire:key="save-signatories-form-edit" class="space-y-3">
                     <div class="space-y-2 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
                         <p class="text-xs font-bold text-gray-700">Kepala Sekolah</p>
                         <p class="text-sm font-semibold text-slate-900">{{ $headmaster['name'] }}</p>
@@ -200,24 +231,129 @@
                         </div>
                     </div>
 
-                    <x-mary-button label="Simpan Penandatangan" icon="o-check" type="submit" spinner="saveSignatories"
-                        class="w-full bg-[#0046FF] text-white" />
+                    <div class="mt-2 flex items-center gap-2">
+                        <x-mary-button label="Simpan Perubahan" icon="o-check" type="submit" spinner="saveSignatories"
+                            class="w-auto bg-[#0046FF] text-white" />
+                        <x-mary-button label="Batal" icon="o-x-mark" wire:click="cancelEditSignatories" type="button"
+                            class="w-auto border border-gray-200 bg-white text-gray-700" />
+                    </div>
                 </x-mary-form>
 
-                @if ($canIssuePurchaseOrder)
-                    <x-mary-button label="Terbitkan Surat Pesanan (SP)" icon="o-document-check"
-                        wire:click="issuePurchaseOrder" spinner="issuePurchaseOrder"
-                        class="mt-3 w-full bg-[#0046FF] text-white" />
-                @elseif (!$poIssued)
-                    <div class="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                        Surat Pesanan belum dapat diterbitkan. Pastikan:<br>
-                        <ul class="mt-1 list-disc list-inside text-amber-800 space-y-1">
-                            <li>Harga negosiasi seluruh item sudah disepakati dan total terkunci.</li>
-                            <li>Anak Perusahaan sudah ditetapkan dan konfigurasi pajak tervalidasi.</li>
-                            <li>Nama Kepala Sekolah di profil sekolah sudah terisi lengkap.</li>
-                            <li>Penandatangan Pemeriksa Barang sudah disimpan.</li>
-                        </ul>
+            @else
+                {{-- State 1 & 2 — Belum tersimpan / Sudah tersimpan, SP belum terbit --}}
+                @if (! $inspectorSaved)
+                    {{-- State 1 — Belum tersimpan: form input + Simpan Penandatangan --}}
+                    <p class="mb-3 text-xs text-slate-600">
+                        Kepala Sekolah diisi otomatis dari profil sekolah dan bersifat
+                        <strong>read-only</strong>. Lengkapi Pemeriksa Barang sebelum
+                        menerbitkan Surat Pesanan.
+                    </p>
+
+                    <x-mary-form wire:submit="saveSignatories" wire:key="save-signatories-form-new" class="space-y-3">
+                        <div class="space-y-2 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+                            <p class="text-xs font-bold text-gray-700">Kepala Sekolah</p>
+                            <p class="text-sm font-semibold text-slate-900">{{ $headmaster['name'] }}</p>
+                            <p class="text-xs text-slate-500">{{ $headmaster['title'] }}</p>
+                            @if ($headmaster['nip'])
+                                <p class="text-xs text-slate-500">NIP. {{ $headmaster['nip'] }}</p>
+                            @endif
+                            <p class="text-xs text-slate-400 mt-1">Diambil otomatis dari data profil sekolah (database).</p>
+                        </div>
+
+                        <div class="space-y-2 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+                            <p class="text-xs font-bold text-gray-700">Pemeriksa Barang</p>
+                            <x-mary-input label="Nama Lengkap" wire:model="inspectorName" />
+                            <div class="grid grid-cols-2 gap-2">
+                                <x-mary-input label="NIP (Opsional)" wire:model="inspectorNip" />
+                                <x-mary-input label="Jabatan" wire:model="inspectorTitle" />
+                            </div>
+                        </div>
+
+                        <x-mary-button label="Simpan Penandatangan" icon="o-check" type="submit" spinner="saveSignatories"
+                            class="w-full bg-[#0046FF] text-white" />
+                    </x-mary-form>
+
+                    @if (! $canIssuePurchaseOrder)
+                        @php
+                            $principalBlank = blank($procurementRequest->school?->principal_name);
+                        @endphp
+                        @if ($principalBlank)
+                            <div class="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                Surat Pesanan belum dapat diterbitkan. Nama Kepala Sekolah di profil sekolah
+                                belum terisi. Lengkapi data Kepala Sekolah di profil sekolah terlebih dahulu, lalu
+                                simpan penandatanganan untuk menampilkan tombol ini.
+                            </div>
+                        @elseif (! $inspectorSaved)
+                            <div class="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                Simpan data penandatanganan terlebih dahulu untuk menampilkan tombol Terbitkan Surat Pesanan.
+                            </div>
+                        @else
+                            <div class="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                Surat Pesanan belum dapat diterbitkan. Pastikan:<br>
+                                <ul class="mt-1 list-disc list-inside text-amber-800 space-y-1">
+                                    <li>Harga negosiasi seluruh item sudah disepakati dan total terkunci.</li>
+                                    <li>Anak Perusahaan sudah ditetapkan dan konfigurasi pajak tervalidasi.</li>
+                                    <li>Nama Kepala Sekolah di profil sekolah sudah terisi lengkap.</li>
+                                    <li>Penandatangan Pemeriksa Barang sudah disimpan.</li>
+                                </ul>
+                            </div>
+                        @endif
+                    @endif
+
+                @else
+                    {{-- State 2 — Sudah tersimpan, SP belum terbit: read-only + Ubah + Terbitkan SP --}}
+                    <div class="space-y-2 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+                        <p class="text-xs font-bold text-gray-700">Kepala Sekolah</p>
+                        <p class="text-sm font-semibold text-slate-900">{{ $headmaster['name'] }}</p>
+                        <p class="text-xs text-slate-500">{{ $headmaster['title'] }}</p>
+                        @if ($headmaster['nip'])
+                            <p class="text-xs text-slate-500">NIP. {{ $headmaster['nip'] }}</p>
+                        @endif
+                        <p class="text-xs text-slate-400 mt-1">Diambil otomatis dari data profil sekolah (database).</p>
                     </div>
+
+                    <div class="space-y-2 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+                        <p class="text-xs font-bold text-gray-700">Pemeriksa Barang</p>
+                        <p class="text-sm font-semibold text-slate-900">{{ $inspector->name }}</p>
+                        <p class="text-xs text-slate-500">{{ $inspector->title }}</p>
+                        @if ($inspector->nip)
+                            <p class="text-xs text-slate-500">NIP. {{ $inspector->nip }}</p>
+                        @endif
+                    </div>
+
+                    <div class="mt-2 flex flex-col sm:flex-row items-start sm:items-center gap-2">
+                        <x-mary-button label="Ubah" icon="o-pencil-square" wire:click="editSignatories" type="button"
+                            class="w-auto border border-gray-200 bg-white text-gray-700" />
+
+                        @if ($canIssuePurchaseOrder)
+                            <x-mary-button label="Terbitkan Surat Pesanan (SP)" icon="o-document-check"
+                                wire:click="issuePurchaseOrder" spinner="issuePurchaseOrder" wire:key="issue-purchase-order-button"
+                                class="mt-2 sm:mt-0 w-full sm:w-auto bg-[#0046FF] text-white" />
+                        @endif
+                    </div>
+
+                    @if (! $canIssuePurchaseOrder)
+                        @php
+                            $principalBlank = blank($procurementRequest->school?->principal_name);
+                        @endphp
+                        @if ($principalBlank)
+                            <div class="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                Surat Pesanan belum dapat diterbitkan. Nama Kepala Sekolah di profil sekolah
+                                belum terisi. Lengkapi data Kepala Sekolah di profil sekolah terlebih dahulu, lalu
+                                simpan penandatanganan untuk menampilkan tombol ini.
+                            </div>
+                        @else
+                            <div class="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                Surat Pesanan belum dapat diterbitkan. Pastikan:<br>
+                                <ul class="mt-1 list-disc list-inside text-amber-800 space-y-1">
+                                    <li>Harga negosiasi seluruh item sudah disepakati dan total terkunci.</li>
+                                    <li>Anak Perusahaan sudah ditetapkan dan konfigurasi pajak tervalidasi.</li>
+                                    <li>Nama Kepala Sekolah di profil sekolah sudah terisi lengkap.</li>
+                                    <li>Penandatangan Pemeriksa Barang sudah disimpan.</li>
+                                </ul>
+                            </div>
+                        @endif
+                    @endif
                 @endif
             @endif
         </x-mary-card>

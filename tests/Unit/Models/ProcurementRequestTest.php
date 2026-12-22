@@ -370,7 +370,7 @@ test('hasSignatories mengecek ketersediaan penandatangan', function () {
     expect($procurement->hasSignatories())->toBeFalse();
 
     $procurement->signatories()->create(['name' => 'Kepsek', 'role' => 'headmaster']);
-    $procurement->signatories()->create(['name' => 'Pemeriksa', 'role' => 'inspector']);
+    $procurement->signatories()->create(['name' => 'Pemeriksa', 'role' => 'inspector', 'title' => 'Pemeriksa Barang']);
     $procurement->signatories()->create(['name' => 'Bendahara', 'role' => 'treasurer']);
 
     expect($procurement->refresh()->hasSignatories())->toBeTrue();
@@ -396,7 +396,7 @@ test('isReadyForDocumentGeneration tervalidasi jika semua syarat terpenuhi', fun
     $item->update(['official_price' => 50000]);
 
     $procurement->signatories()->create(['name' => 'Kepsek', 'role' => 'headmaster']);
-    $procurement->signatories()->create(['name' => 'Pemeriksa', 'role' => 'inspector']);
+    $procurement->signatories()->create(['name' => 'Pemeriksa', 'role' => 'inspector', 'title' => 'Pemeriksa Barang']);
     $procurement->signatories()->create(['name' => 'Bendahara', 'role' => 'treasurer']);
 
     $fresh = $procurement->refresh();

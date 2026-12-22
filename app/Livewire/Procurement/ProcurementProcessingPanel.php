@@ -59,13 +59,15 @@ class ProcurementProcessingPanel extends Component
 
     public string $inspectorTitle = 'Pemeriksa Barang';
 
+    public bool $editingSignatories = false;
+
     public function mount(ProcurementRequest $procurementRequest): void
     {
         $this->procurementRequest = $procurementRequest;
         $this->authorizeAccess();
-        $this->deliveryDate = now()->toDateString();
-        $this->receiptDate = now()->toDateString();
-        $this->paymentDate = now()->toDateString();
+        $this->deliveryDate = now(config('report.timezone', 'Asia/Jakarta'))->toDateString();
+        $this->receiptDate = now(config('report.timezone', 'Asia/Jakarta'))->toDateString();
+        $this->paymentDate = now(config('report.timezone', 'Asia/Jakarta'))->toDateString();
         $this->loadDetails();
         $this->fillInspectorForm();
         $this->syncPaymentAmount();
@@ -255,11 +257,16 @@ class ProcurementProcessingPanel extends Component
     {
         $request = $this->procurementRequest;
 
+        if ($this->editingSignatories) {
+            return false;
+        }
+
         return $request->status === ProcurementRequest::STATUS_PRICE_AGREED
             && $request->isTotalsLocked()
             && $request->hasSubsidiary()
             && $request->isTaxConfigurationValidated()
             && filled($request->school?->principal_name)
+            && $request->hasSignatories()
             && ! $request->hasIssuedDocument('purchase_order');
     }
 
@@ -283,9 +290,35 @@ class ProcurementProcessingPanel extends Component
         ];
     }
 
+    public function editSignatories(): void
+    {
+        $this->authorizeSchoolOwner();
+
+        $this->editingSignatories = true;
+    }
+
+    public function cancelEditSignatories(): void
+    {
+        $this->authorizeSchoolOwner();
+
+        $this->fillInspectorForm();
+        $this->resetValidation();
+        $this->editingSignatories = false;
+    }
+
     public function saveSignatories(): void
     {
         $this->authorizeSchoolOwner();
+
+        if ($this->procurementRequest->hasIssuedDocument('purchase_order')) {
+            $this->error('Surat Pesanan sudah terbit. Data penandatanganan tidak dapat diubah kembali.');
+
+            return;
+        }
+
+        $this->inspectorName = trim((string) $this->inspectorName);
+        $this->inspectorNip = trim((string) $this->inspectorNip);
+        $this->inspectorTitle = trim((string) $this->inspectorTitle);
 
         $this->validate([
             'inspectorName' => ['required', 'string', 'max:255'],
@@ -319,6 +352,7 @@ class ProcurementProcessingPanel extends Component
         }, 'Penandatangan sekolah berhasil disimpan. Kepala Sekolah diisi otomatis dari profil sekolah.');
 
         $this->fillInspectorForm();
+        $this->editingSignatories = false;
     }
 
     public function issuePurchaseOrder(DocumentGenerationService $documents): void
@@ -351,32 +385,10 @@ class ProcurementProcessingPanel extends Component
             return;
         }
 
-        // Auto-simpan data Pemeriksa Barang jika sudah diisi namun belum tersimpan di database.
-        $existingInspector = $request->signatories->firstWhere('role', 'inspector');
-        if (filled($this->inspectorName) && ! $existingInspector) {
-            $this->performSchool(function () use ($request): void {
-                $school = $request->school;
-                $this->procurementRequest->signatories()->updateOrCreate(
-                    ['role' => 'headmaster'],
-                    [
-                        'name' => $school->principal_name ?? '-',
-                        'nip' => $school->principal_nip,
-                        'title' => 'Kepala Sekolah',
-                    ]
-                );
+        if (! $request->hasSignatories()) {
+            $this->error('Penandatangan sekolah belum lengkap. Simpan Kepala Sekolah dan Pemeriksa Barang terlebih dahulu sebelum menerbitkan Surat Pesanan.');
 
-                $this->procurementRequest->signatories()->updateOrCreate(
-                    ['role' => 'inspector'],
-                    [
-                        'name' => trim((string) $this->inspectorName),
-                        'nip' => trim((string) $this->inspectorNip) !== '' ? trim((string) $this->inspectorNip) : null,
-                        'title' => trim((string) $this->inspectorTitle),
-                    ]
-                );
-            }, 'Penandatangan sekolah berhasil disimpan.');
-
-            $this->loadDetails();
-            $this->fillInspectorForm();
+            return;
         }
 
         $this->performSchool(function () use ($request, $documents): void {
@@ -445,6 +457,7 @@ class ProcurementProcessingPanel extends Component
             'inspectorName' => $this->inspectorName,
             'inspectorNip' => $this->inspectorNip,
             'inspectorTitle' => $this->inspectorTitle,
+            'editingSignatories' => $this->editingSignatories,
         ]);
     }
 

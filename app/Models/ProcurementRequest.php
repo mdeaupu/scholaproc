@@ -1931,13 +1931,15 @@ class ProcurementRequest extends Model
 
     public function hasSignatories(): bool
     {
-        $requiredRoles = ['headmaster', 'inspector'];
-        $existingRoles = $this->signatories()->pluck('role')->toArray();
+        $headmaster = $this->signatories()->where('role', 'headmaster')->first();
+        $inspector = $this->signatories()->where('role', 'inspector')->first();
 
-        foreach ($requiredRoles as $role) {
-            if (! in_array($role, $existingRoles, true)) {
-                return false;
-            }
+        if (! $headmaster || ! filled($headmaster->name)) {
+            return false;
+        }
+
+        if (! $inspector || ! filled($inspector->name) || ! filled($inspector->title)) {
+            return false;
         }
 
         return true;

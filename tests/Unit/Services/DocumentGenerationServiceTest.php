@@ -923,6 +923,12 @@ test('auto-sync letterhead_path dari master subsidiary saat snapshot pengajuan t
     $request->lockTotals();
     $request->update(['status' => ProcurementRequest::STATUS_PRICE_AGREED]);
 
+    $request->school->update(['principal_name' => 'Kepala Sekolah Contoh']);
+    $request->signatories()->createMany([
+        ['role' => 'headmaster', 'name' => 'Kepala Sekolah Contoh', 'nip' => '111', 'title' => 'Kepala Sekolah'],
+        ['role' => 'inspector', 'name' => 'Pemeriksa Contoh', 'nip' => null, 'title' => 'Pemeriksa Barang'],
+    ]);
+
     $document = app(DocumentGenerationService::class)->issue($request, 'purchase_order', $actor);
 
     expect($document->document_type)->toBe('purchase_order')
@@ -969,6 +975,12 @@ test('saat letterhead_path diisi gambar valid, hasil render hanya menampilkan ga
     ]);
     $request->lockTotals();
     $request->update(['status' => ProcurementRequest::STATUS_PRICE_AGREED]);
+
+    $request->school->update(['principal_name' => 'Kepala Sekolah Contoh']);
+    $request->signatories()->createMany([
+        ['role' => 'headmaster', 'name' => 'Kepala Sekolah Contoh', 'nip' => '111', 'title' => 'Kepala Sekolah'],
+        ['role' => 'inspector', 'name' => 'Pemeriksa Contoh', 'nip' => null, 'title' => 'Pemeriksa Barang'],
+    ]);
 
     $document = app(DocumentGenerationService::class)->issue($request, 'purchase_order', $actor);
 
@@ -1019,6 +1031,12 @@ test('saat letterhead_path kosong null, penerbitan purchase_order dan negotiatio
     ]);
     $request->lockTotals();
     $request->update(['status' => ProcurementRequest::STATUS_PRICE_AGREED]);
+
+    $request->school->update(['principal_name' => 'Kepala Sekolah Contoh']);
+    $request->signatories()->createMany([
+        ['role' => 'headmaster', 'name' => 'Kepala Sekolah Contoh', 'nip' => '111', 'title' => 'Kepala Sekolah'],
+        ['role' => 'inspector', 'name' => 'Pemeriksa Contoh', 'nip' => null, 'title' => 'Pemeriksa Barang'],
+    ]);
 
     $poDoc = app(DocumentGenerationService::class)->issue($request, 'purchase_order', $actor);
     $negoDoc = app(DocumentGenerationService::class)->issue($request, 'negotiation', $actor);

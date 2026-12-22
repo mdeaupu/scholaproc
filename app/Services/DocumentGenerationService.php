@@ -551,7 +551,9 @@ class DocumentGenerationService
                 && in_array($request->status, [
                     ProcurementRequest::STATUS_PRICE_AGREED,
                     ProcurementRequest::STATUS_PROCESSING,
-                ], true),
+                ], true)
+                && $request->hasSignatories()
+                && filled($request->school?->principal_name),
             'summary' => in_array($request->status, [
                 ProcurementRequest::STATUS_VERIFIED,
                 ProcurementRequest::STATUS_NEGOTIATION,

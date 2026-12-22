@@ -48,9 +48,14 @@ export default defineConfig({
     // Otomatis menyalakan server Laravel testing sebelum tes dimulai
     // dan mematikannya setelah seluruh tes selesai
     webServer: {
-        command: "php artisan serve --host=127.0.0.1 --port=8001 --env=testing",
+        command:
+            "php artisan serve --host=127.0.0.1 --port=8001 --env=testing --no-reload",
         url: "http://127.0.0.1:8001/login",
         reuseExistingServer: !process.env.CI,
         timeout: 30_000,
+        env: {
+            APP_ENV: "testing",
+            DB_DATABASE: "scholaproc_testing",
+        },
     },
 });

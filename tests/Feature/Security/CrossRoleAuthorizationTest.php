@@ -2,6 +2,7 @@
 
 use App\Models\ProcurementDocument;
 use App\Models\ProcurementRequest;
+use App\Models\ProcurementVerificationFile;
 use App\Models\School;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -188,4 +189,150 @@ describe('IDOR lintas sekolah - school A vs school B', function () {
             ->assertForbidden();
     });
 
+});
+
+describe('Verification file authorization - IDOR protection', function () {
+
+    it('school A dapat mengakses bukti miliknya di disk local (200 + nosniff)', function () {
+        $sekolahA = School::factory()->create();
+        $userA = securityUser('school', $sekolahA);
+        $requestA = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+
+        Storage::fake();
+        $file = ProcurementVerificationFile::create([
+            'procurement_request_id' => $requestA->id,
+            'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+            'file_path' => 'verification_files/'.$requestA->id.'/photo.jpg',
+            'uploaded_by' => $userA->id,
+            'uploaded_at' => now(),
+        ]);
+        Storage::disk('local')->put($file->file_path, 'fake image content');
+
+        $this->actingAs($userA)
+            ->get(route('procurement.verification-files.show', [$requestA, $file]))
+            ->assertStatus(200)
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+    });
+
+    it('school A dapat mengakses bukti lama di disk public fallback (200 + nosniff)', function () {
+        $sekolahA = School::factory()->create();
+        $userA = securityUser('school', $sekolahA);
+        $requestA = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+
+        Storage::fake();
+        $file = ProcurementVerificationFile::create([
+            'procurement_request_id' => $requestA->id,
+            'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+            'file_path' => 'verification_files/'.$requestA->id.'/old_photo.jpg',
+            'uploaded_by' => $userA->id,
+            'uploaded_at' => now(),
+        ]);
+        Storage::disk('public')->put($file->file_path, 'fake old image content');
+
+        $this->actingAs($userA)
+            ->get(route('procurement.verification-files.show', [$requestA, $file]))
+            ->assertStatus(200)
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+    });
+
+    it('school B ditolak mengakses bukti milik school A (403)', function () {
+        $sekolahA = School::factory()->create();
+        $sekolahB = School::factory()->create();
+        $userA = securityUser('school', $sekolahA);
+        $userB = securityUser('school', $sekolahB);
+        $requestA = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+
+        Storage::fake();
+        $file = ProcurementVerificationFile::create([
+            'procurement_request_id' => $requestA->id,
+            'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+            'file_path' => 'verification_files/'.$requestA->id.'/photo.jpg',
+            'uploaded_by' => $userA->id,
+            'uploaded_at' => now(),
+        ]);
+        Storage::disk('local')->put($file->file_path, 'content');
+
+        $this->actingAs($userB)
+            ->get(route('procurement.verification-files.show', [$requestA, $file]))
+            ->assertStatus(403);
+    });
+
+    it('mismatch procurement request vs verification file ditolak (404)', function () {
+        $sekolahA = School::factory()->create();
+        $userA = securityUser('school', $sekolahA);
+        $requestA = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+        $requestB = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+
+        Storage::fake();
+        $file = ProcurementVerificationFile::create([
+            'procurement_request_id' => $requestB->id,
+            'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+            'file_path' => 'verification_files/'.$requestB->id.'/photo.jpg',
+            'uploaded_by' => $userA->id,
+            'uploaded_at' => now(),
+        ]);
+        Storage::disk('local')->put($file->file_path, 'content');
+
+        $this->actingAs($userA)
+            ->get(route('procurement.verification-files.show', [$requestA, $file]))
+            ->assertStatus(404);
+    });
+
+    it('admin dapat mengakses bukti verification file (200)', function () {
+        $sekolahA = School::factory()->create();
+        $adminUser = securityUser('admin');
+        $requestA = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+
+        Storage::fake();
+        $file = ProcurementVerificationFile::create([
+            'procurement_request_id' => $requestA->id,
+            'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+            'file_path' => 'verification_files/'.$requestA->id.'/photo.jpg',
+            'uploaded_by' => User::factory()->create()->id,
+            'uploaded_at' => now(),
+        ]);
+        Storage::disk('local')->put($file->file_path, 'content');
+
+        $this->actingAs($adminUser)
+            ->get(route('procurement.verification-files.show', [$requestA, $file]))
+            ->assertStatus(200);
+    });
+
+    it('superadmin dapat mengakses bukti verification file (200)', function () {
+        $sekolahA = School::factory()->create();
+        $superAdminUser = securityUser('superadmin');
+        $requestA = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+
+        Storage::fake();
+        $file = ProcurementVerificationFile::create([
+            'procurement_request_id' => $requestA->id,
+            'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+            'file_path' => 'verification_files/'.$requestA->id.'/photo.jpg',
+            'uploaded_by' => User::factory()->create()->id,
+            'uploaded_at' => now(),
+        ]);
+        Storage::disk('local')->put($file->file_path, 'content');
+
+        $this->actingAs($superAdminUser)
+            ->get(route('procurement.verification-files.show', [$requestA, $file]))
+            ->assertStatus(200);
+    });
+
+    it('guest belum login dialihkan ke login (302)', function () {
+        $sekolahA = School::factory()->create();
+        $requestA = ProcurementRequest::factory()->create(['school_id' => $sekolahA->id]);
+
+        Storage::fake();
+        $file = ProcurementVerificationFile::create([
+            'procurement_request_id' => $requestA->id,
+            'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+            'file_path' => 'verification_files/'.$requestA->id.'/photo.jpg',
+            'uploaded_by' => User::factory()->create()->id,
+            'uploaded_at' => now(),
+        ]);
+        Storage::disk('local')->put($file->file_path, 'content');
+
+        $this->get(route('procurement.verification-files.show', [$requestA, $file]))
+            ->assertRedirect('/login');
+    });
 });

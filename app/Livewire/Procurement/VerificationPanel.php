@@ -18,19 +18,17 @@ class VerificationPanel extends Component
 
     public ProcurementRequest $procurementRequest;
 
-    public $photoFiles = [];
-
-    public $documentFiles = [];
-
-    public string $photoNotes = '';
-
-    public string $documentNotes = '';
-
     public string $receiptDate = '';
 
     public array $receiptRows = [];
 
     public string $receiptNotes = '';
+
+    public $receiptPhoto = null;
+
+    public $receiptDocument = null;
+
+    public int $uploadKey = 0;
 
     public bool $showConfirmModal = false;
 
@@ -80,6 +78,8 @@ class VerificationPanel extends Component
             'receiptRows.*.condition' => ['required', 'in:good,incomplete,damaged,non_conforming'],
             'receiptRows.*.issue_notes' => ['nullable', 'string', 'max:2000'],
             'receiptNotes' => ['nullable', 'string', 'max:2000'],
+            'receiptPhoto' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'receiptDocument' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
 
         $rows = array_filter(
@@ -87,13 +87,30 @@ class VerificationPanel extends Component
             fn (array $row): bool => (int) ($row['quantity'] ?? 0) > 0
         );
 
+        $files = [];
+        if ($this->receiptPhoto) {
+            $files[] = [
+                'file' => $this->receiptPhoto,
+                'type' => ProcurementVerificationFile::TYPE_PHOTO,
+                'notes' => null,
+            ];
+        }
+        if ($this->receiptDocument) {
+            $files[] = [
+                'file' => $this->receiptDocument,
+                'type' => ProcurementVerificationFile::TYPE_SIGNED_DOCUMENT,
+                'notes' => null,
+            ];
+        }
+
         try {
             $service->recordReceipt(
                 $this->procurementRequest,
                 auth()->user(),
                 $this->receiptDate,
                 $rows,
-                $this->receiptNotes ?: null
+                $this->receiptNotes ?: null,
+                $files
             );
 
             $this->procurementRequest->refresh();
@@ -107,8 +124,11 @@ class VerificationPanel extends Component
 
     private function resetReceiptForm(): void
     {
-        $this->receiptDate = now()->toDateString();
+        $this->receiptDate = now(config('report.timezone', 'Asia/Jakarta'))->toDateString();
         $this->receiptNotes = '';
+        $this->receiptPhoto = null;
+        $this->receiptDocument = null;
+        $this->uploadKey++;
         $this->receiptRows = $this->procurementRequest->items
             ->mapWithKeys(fn ($item) => [
                 $item->id => [
@@ -118,56 +138,6 @@ class VerificationPanel extends Component
                 ],
             ])
             ->all();
-    }
-
-    public function uploadPhoto(ProcurementProcessingService $service): void
-    {
-        $this->authorizeSchool();
-
-        try {
-            $service->storeVerificationFiles(
-                $this->procurementRequest,
-                auth()->user(),
-                ProcurementVerificationFile::TYPE_PHOTO,
-                $this->photoFiles,
-                $this->photoNotes ?: null
-            );
-
-            $this->photoFiles = [];
-            $this->photoNotes = '';
-            $this->loadFiles();
-            $this->success('Foto barang berhasil diunggah.');
-        } catch (ValidationException $exception) {
-            $this->error(collect($exception->errors())->flatten()->first() ?? 'File foto tidak valid.');
-        } catch (Exception $exception) {
-            $this->error($exception->getMessage());
-        }
-    }
-
-    public function uploadDocument(ProcurementProcessingService $service): void
-    {
-        $this->authorizeSchool();
-
-        try {
-            $service->storeVerificationFiles(
-                $this->procurementRequest,
-                auth()->user(),
-                ProcurementVerificationFile::TYPE_SIGNED_DOCUMENT,
-                $this->documentFiles,
-                $this->documentNotes ?: null
-            );
-
-            $this->documentFiles = [];
-            $this->documentNotes = '';
-            $this->loadFiles();
-            $this->success('Dokumen bertanda tangan berhasil diunggah.');
-
-            $this->dispatch('advance-tab', tab: 'dokumen');
-        } catch (ValidationException $exception) {
-            $this->error(collect($exception->errors())->flatten()->first() ?? 'File dokumen tidak valid.');
-        } catch (Exception $exception) {
-            $this->error($exception->getMessage());
-        }
     }
 
     public function openDeleteModal(int $fileId): void
@@ -251,9 +221,12 @@ class VerificationPanel extends Component
         );
     }
 
-    public function getFileUrl(string $filePath): string
+    public function getFileUrl($verificationFile): string
     {
-        return asset('storage/'.$filePath);
+        return route('procurement.verification-files.show', [
+            'procurementRequest' => $this->procurementRequest->id,
+            'verificationFile' => $verificationFile->id,
+        ]);
     }
 
     protected function getListeners(): array

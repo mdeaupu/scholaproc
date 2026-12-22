@@ -157,17 +157,22 @@ class ProcurementProcessingService
 
     /**
      * @param  array<int, array{quantity:int,condition:string,issue_notes?:?string}>  $items
+     * @param  array<int, array{file: \Illuminate\Http\UploadedFile, type: string, notes?: ?string}>  $files
      */
     public function recordReceipt(
         ProcurementRequest $request,
         User $actor,
         string $date,
         array $items,
-        ?string $notes = null
+        ?string $notes = null,
+        array $files = []
     ): ProcurementReceipt {
         $this->authorizeReceiptRecorder($request, $actor);
 
-        return DB::transaction(function () use ($request, $actor, $date, $items, $notes): ProcurementReceipt {
+        $storedPaths = [];
+
+        try {
+            return DB::transaction(function () use ($request, $actor, $date, $items, $notes, $files, &$storedPaths): ProcurementReceipt {
             $request = ProcurementRequest::query()->lockForUpdate()->findOrFail($request->id);
             if (
                 ! in_array($request->status, [
@@ -214,6 +219,48 @@ class ProcurementProcessingService
                 ]);
             }
 
+            foreach ($files as $fileData) {
+                $file = $fileData['file'];
+                $fileType = $fileData['type'];
+                $fileNotes = $fileData['notes'] ?? null;
+
+                [$rules, $messages] = match ($fileType) {
+                    ProcurementVerificationFile::TYPE_PHOTO => [
+                        'file|image|max:5120|mimes:jpg,jpeg,png',
+                        [
+                            'file' => 'File foto tidak valid.',
+                            'file.image' => 'File harus berupa gambar.',
+                            'file.max' => 'Ukuran foto maksimal 5MB.',
+                            'file.mimes' => 'Format foto harus JPG atau PNG.',
+                        ],
+                    ],
+                    ProcurementVerificationFile::TYPE_SIGNED_DOCUMENT => [
+                        'file|max:10240|mimes:pdf,jpg,jpeg,png',
+                        [
+                            'file' => 'File dokumen tidak valid.',
+                            'file.max' => 'Ukuran dokumen maksimal 10MB.',
+                            'file.mimes' => 'Format dokumen harus PDF, JPG, atau PNG.',
+                        ],
+                    ],
+                    default => throw new LogicException('Jenis bukti penerimaan tidak valid.'),
+                };
+
+                Validator::make(['file' => $file], ['file' => $rules], $messages)->validate();
+
+                $filename = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+                $path = $file->storeAs('verification_files/'.$request->id, $filename, 'local');
+                $storedPaths[] = $path;
+
+                ProcurementVerificationFile::create([
+                    'procurement_request_id' => $request->id,
+                    'file_type' => $fileType,
+                    'file_path' => $path,
+                    'uploaded_by' => $actor->id,
+                    'notes' => $fileNotes,
+                    'uploaded_at' => now(),
+                ]);
+            }
+
             $request->recordHistory($actor, $request->status, 'Penerimaan barang dicatat sebagai draf; belum diverifikasi.');
             activity()->performedOn($request)->causedBy($actor)->withProperties(['receipt_id' => $receipt->id])->log('Penerimaan barang dicatat (draft)');
 
@@ -242,7 +289,17 @@ class ProcurementProcessingService
 
             return $receipt->load('items');
         });
+    } catch (\Throwable $e) {
+        foreach ($storedPaths as $path) {
+            try {
+                Storage::disk('local')->delete($path);
+            } catch (\Throwable $e) {
+                // File sudah tidak ada atau tidak dapat dihapus; lewati.
+            }
+        }
+        throw $e;
     }
+}
 
     public function verifyReceipt(ProcurementReceipt $receipt, User $actor): void
     {
@@ -495,20 +552,36 @@ class ProcurementProcessingService
 
         Validator::make(['files' => $files], ['files.*' => $rules], $messages)->validate();
 
+        $storedPaths = [];
         $stored = 0;
-        foreach ($files as $file) {
-            $filename = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
-            $path = $file->storeAs('verification_files/'.$request->id, $filename, 'public');
 
-            ProcurementVerificationFile::create([
-                'procurement_request_id' => $request->id,
-                'file_type' => $fileType,
-                'file_path' => $path,
-                'uploaded_by' => $actor->id,
-                'notes' => $notes,
-                'uploaded_at' => now(),
-            ]);
-            $stored++;
+        try {
+            DB::transaction(function () use ($request, $actor, $fileType, $files, $notes, &$storedPaths, &$stored): void {
+                foreach ($files as $file) {
+                    $filename = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+                    $path = $file->storeAs('verification_files/'.$request->id, $filename, 'local');
+                    $storedPaths[] = $path;
+
+                    ProcurementVerificationFile::create([
+                        'procurement_request_id' => $request->id,
+                        'file_type' => $fileType,
+                        'file_path' => $path,
+                        'uploaded_by' => $actor->id,
+                        'notes' => $notes,
+                        'uploaded_at' => now(),
+                    ]);
+                    $stored++;
+                }
+            });
+        } catch (\Throwable $e) {
+            foreach ($storedPaths as $path) {
+                try {
+                    Storage::disk('local')->delete($path);
+                } catch (\Throwable $e) {
+                    // File sudah tidak ada atau tidak dapat dihapus; lewati.
+                }
+            }
+            throw $e;
         }
 
         return $stored;
@@ -526,7 +599,9 @@ class ProcurementProcessingService
             ->where('procurement_request_id', $request->id)
             ->findOrFail($fileId);
 
-        if (Storage::disk('public')->exists($file->file_path)) {
+        if (Storage::disk('local')->exists($file->file_path)) {
+            Storage::disk('local')->delete($file->file_path);
+        } elseif (Storage::disk('public')->exists($file->file_path)) {
             Storage::disk('public')->delete($file->file_path);
         }
 

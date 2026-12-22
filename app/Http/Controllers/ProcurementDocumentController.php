@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\ProcurementDocument;
 use App\Models\ProcurementRequest;
+use App\Models\ProcurementVerificationFile;
 use App\Services\DocumentGenerationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProcurementDocumentController extends Controller
 {
@@ -60,6 +63,48 @@ class ProcurementDocumentController extends Controller
                 'Content-Security-Policy' => "frame-ancestors 'self'",
                 'X-Content-Type-Options' => 'nosniff',
             ]);
+    }
+
+    public function show(
+        ProcurementRequest $procurementRequest,
+        ProcurementVerificationFile $verificationFile
+    ): BinaryFileResponse {
+        abort_unless(
+            auth()->user()->isAdmin()
+            || auth()->user()->isSuperAdmin()
+            || (auth()->user()->isSchool() && (int) auth()->user()->school_id === (int) $procurementRequest->school_id),
+            403
+        );
+
+        abort_unless($verificationFile->procurement_request_id === $procurementRequest->id, 404);
+
+        $disk = Storage::disk('local');
+        if (! $disk->exists($verificationFile->file_path)) {
+            $disk = Storage::disk('public');
+            if (! $disk->exists($verificationFile->file_path)) {
+                abort(404);
+            }
+        }
+
+        $filePath = $disk->path($verificationFile->file_path);
+        $mime = $disk->mimeType($verificationFile->file_path) ?? 'application/octet-stream';
+
+        $isSafeInline = in_array($mime, [
+            'image/jpeg',
+            'image/png',
+            'image/gif',
+            'image/webp',
+            'application/pdf',
+        ], true);
+
+        $disposition = $isSafeInline ? 'inline' : 'attachment';
+
+        return response()->file($filePath, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => $disposition.'; filename="'.basename($verificationFile->file_path).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Frame-Options' => 'SAMEORIGIN',
+        ]);
     }
 
     private function authorizeAndRender(

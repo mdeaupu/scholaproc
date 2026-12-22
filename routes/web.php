@@ -25,6 +25,7 @@ use App\Livewire\Subsidiary\SubsidiaryForm;
 use App\Livewire\Subsidiary\SubsidiaryIndex;
 use App\Livewire\Subsidiary\SubsidiaryLegalDocumentForm;
 use App\Livewire\WhatsApp\SessionManager as WhatsAppSessionManager;
+use App\Models\ProcurementVerificationFile;
 use App\Models\User;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
@@ -101,6 +102,10 @@ Route::middleware('auth')->group(function () {
             '/{procurementRequest}/documents/{document}/preview',
             [ProcurementDocumentController::class, 'preview']
         )->name('documents.preview');
+        Route::get(
+            '/{procurementRequest}/verification-files/{verificationFile}',
+            [ProcurementDocumentController::class, 'show']
+        )->name('verification-files.show');
     });
 
     Route::middleware('auth')->prefix('notifications')->name('notifications.')->group(function () {

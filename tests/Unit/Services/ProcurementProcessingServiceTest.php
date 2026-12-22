@@ -6,6 +6,7 @@ use App\Models\ProcurementNegotiation;
 use App\Models\ProcurementReceiptItem;
 use App\Models\ProcurementRequest;
 use App\Models\ProcurementRequestItem;
+use App\Models\ProcurementVerificationFile;
 use App\Models\School;
 use App\Models\Subsidiary;
 use App\Models\User;
@@ -550,4 +551,58 @@ test('processing panel payment method dropdown renders with correct options', fu
         ->assertHasNoErrors();
 
     expect($request->fresh()->invoice->payment->method)->toBe('cash');
+});
+
+test('record receipt cleans up stored files when later file fails validation (no orphan files)', function () {
+    $admin = User::factory()->admin()->create();
+    $school = School::factory()->create();
+    $schoolUser = User::factory()->create([
+        'role' => 'school',
+        'school_id' => $school->id,
+    ]);
+
+    $request = ProcurementRequest::factory()->create([
+        'school_id' => $school->id,
+        'status' => ProcurementRequest::STATUS_PROCESSING,
+        'is_taxable' => false,
+    ]);
+
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $request->id,
+        'quantity' => 10,
+    ]);
+
+    $delivery = $request->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 10,
+    ]);
+
+    $validPhoto = UploadedFile::fake()->image('valid.jpg', 800, 600)->size(100);
+    $invalidDoc = UploadedFile::fake()->create('bad.txt', 100, 'text/plain');
+
+    Storage::fake('local');
+
+    expect(fn () => app(ProcurementProcessingService::class)->recordReceipt(
+        $request,
+        $schoolUser,
+        now()->toDateString(),
+        [$item->id => ['quantity' => 5, 'condition' => 'good']],
+        null,
+        [
+            ['file' => $validPhoto, 'type' => ProcurementVerificationFile::TYPE_PHOTO, 'notes' => null],
+            ['file' => $invalidDoc, 'type' => ProcurementVerificationFile::TYPE_SIGNED_DOCUMENT, 'notes' => null],
+        ]
+    ))->toThrow(ValidationException::class);
+
+    // No orphan files left on disk
+    $files = Storage::disk('local')->allFiles('verification_files/'.$request->id);
+    expect($files)->toBeEmpty();
+
+    // Transaction rolled back: no receipt, no verification file records
+    $this->assertDatabaseMissing('procurement_receipts', ['procurement_request_id' => $request->id]);
+    $this->assertDatabaseMissing('procurement_verification_files', ['procurement_request_id' => $request->id]);
 });

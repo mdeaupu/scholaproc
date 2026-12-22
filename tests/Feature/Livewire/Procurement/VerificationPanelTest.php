@@ -88,30 +88,6 @@ test('separates photos and documents correctly', function () {
 
 // ─── Authorization Tests ──────────────────────────────────────
 
-test('admin cannot upload photo - aborts 403', function () {
-    actingAs($this->admin);
-
-    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->call('uploadPhoto')
-        ->assertStatus(403);
-});
-
-test('other school user cannot upload photo - aborts 403', function () {
-    actingAs($this->otherSchool);
-
-    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->call('uploadPhoto')
-        ->assertStatus(403);
-});
-
-test('admin cannot upload document - aborts 403', function () {
-    actingAs($this->admin);
-
-    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->call('uploadDocument')
-        ->assertStatus(403);
-});
-
 test('admin cannot delete file - aborts 403', function () {
     $file = ProcurementVerificationFile::create([
         'procurement_request_id' => $this->procurement->id,
@@ -136,84 +112,290 @@ test('admin cannot confirm verification - aborts 403', function () {
         ->assertStatus(403);
 });
 
-// ─── Upload Photo Tests ───────────────────────────────────────
+// ─── Record Receipt with File Tests ─────────────────────────────
 
-test('school can upload photo successfully', function () {
+test('school can record receipt without file', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+
     actingAs($this->school);
+
+    Storage::fake();
+
+    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->call('recordReceipt')
+        ->assertHasNoErrors();
+
+    $this->assertDatabaseHas('procurement_receipts', [
+        'procurement_request_id' => $this->procurement->id,
+        'recorded_by' => $this->school->id,
+    ]);
+
+    expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(0);
+});
+
+test('school can record receipt with photo only', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+
+    actingAs($this->school);
+
+    Storage::fake();
 
     $photo = UploadedFile::fake()->image('photo.jpg', 800, 600)->size(100);
 
     Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->set('photoFiles', [$photo])
-        ->set('photoNotes', 'Foto kondisi barang')
-        ->call('uploadPhoto')
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->set('receiptPhoto', $photo)
+        ->call('recordReceipt')
         ->assertHasNoErrors();
 
     $this->assertDatabaseHas('procurement_verification_files', [
         'procurement_request_id' => $this->procurement->id,
         'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
         'uploaded_by' => $this->school->id,
-        'notes' => 'Foto kondisi barang',
     ]);
+
+    expect(Storage::disk('local')->exists(
+        ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)
+            ->where('file_type', ProcurementVerificationFile::TYPE_PHOTO)->first()->file_path
+    ))->toBeTrue();
+    expect(Storage::disk('public')->exists(
+        ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)
+            ->where('file_type', ProcurementVerificationFile::TYPE_PHOTO)->first()->file_path
+    ))->toBeFalse();
 });
 
-test('photo upload resets fields after success', function () {
+test('school can record receipt with signed document only', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+
     actingAs($this->school);
 
-    $photo = UploadedFile::fake()->image('photo.jpg', 800, 600)->size(100);
-
-    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->set('photoFiles', [$photo])
-        ->set('photoNotes', 'Some notes')
-        ->call('uploadPhoto')
-        ->assertSet('photoFiles', [])
-        ->assertSet('photoNotes', '');
-});
-
-test('photo upload fails with invalid file type', function () {
-    actingAs($this->school);
-
-    $file = UploadedFile::fake()->create('document.txt', 100, 'text/plain');
-
-    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->set('photoFiles', [$file])
-        ->call('uploadPhoto');
-
-    expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(0);
-});
-
-// ─── Upload Document Tests ────────────────────────────────────
-
-test('school can upload signed document successfully', function () {
-    actingAs($this->school);
+    Storage::fake();
 
     $doc = UploadedFile::fake()->create('bast.pdf', 500, 'application/pdf');
 
     Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->set('documentFiles', [$doc])
-        ->set('documentNotes', 'Scan BAST')
-        ->call('uploadDocument')
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->set('receiptDocument', $doc)
+        ->call('recordReceipt')
         ->assertHasNoErrors();
 
     $this->assertDatabaseHas('procurement_verification_files', [
         'procurement_request_id' => $this->procurement->id,
         'file_type' => ProcurementVerificationFile::TYPE_SIGNED_DOCUMENT,
         'uploaded_by' => $this->school->id,
-        'notes' => 'Scan BAST',
+    ]);
+
+    expect(Storage::disk('local')->exists(
+        ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)
+            ->where('file_type', ProcurementVerificationFile::TYPE_SIGNED_DOCUMENT)->first()->file_path
+    ))->toBeTrue();
+});
+
+test('school can record receipt with photo and document in one submit', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+
+    actingAs($this->school);
+
+    Storage::fake();
+
+    $photo = UploadedFile::fake()->image('photo.jpg', 800, 600)->size(100);
+    $doc = UploadedFile::fake()->create('bast.pdf', 500, 'application/pdf');
+
+    $beforeKey = null;
+    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->set('receiptPhoto', $photo)
+        ->set('receiptDocument', $doc)
+        ->call('recordReceipt')
+        ->assertHasNoErrors();
+
+    $this->assertDatabaseHas('procurement_verification_files', [
+        'procurement_request_id' => $this->procurement->id,
+        'file_type' => ProcurementVerificationFile::TYPE_PHOTO,
+        'uploaded_by' => $this->school->id,
+    ]);
+    $this->assertDatabaseHas('procurement_verification_files', [
+        'procurement_request_id' => $this->procurement->id,
+        'file_type' => ProcurementVerificationFile::TYPE_SIGNED_DOCUMENT,
+        'uploaded_by' => $this->school->id,
+    ]);
+
+    expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(2);
+});
+
+test('record receipt upload key increments after success', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+
+    actingAs($this->school);
+
+    Storage::fake();
+
+    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
+        ->assertSet('uploadKey', 1)
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->call('recordReceipt')
+        ->assertHasNoErrors()
+        ->assertSet('uploadKey', 2);
+});
+
+test('record receipt rejects invalid photo mime without saving', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+
+    actingAs($this->school);
+
+    Storage::fake();
+
+    $file = UploadedFile::fake()->create('document.txt', 100, 'text/plain');
+
+    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->set('receiptPhoto', $file)
+        ->call('recordReceipt')
+        ->assertHasErrors();
+
+    expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(0);
+    $this->assertDatabaseMissing('procurement_receipts', [
+        'procurement_request_id' => $this->procurement->id,
     ]);
 });
 
-test('document upload resets fields after success', function () {
+test('record receipt rejects oversized photo without saving', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+
     actingAs($this->school);
 
-    $doc = UploadedFile::fake()->create('bast.pdf', 500, 'application/pdf');
+    Storage::fake();
+
+    $photo = UploadedFile::fake()->image('large.jpg', 1200, 1200)->size(6000);
 
     Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->set('documentFiles', [$doc])
-        ->set('documentNotes', 'Some notes')
-        ->call('uploadDocument')
-        ->assertSet('documentFiles', [])
-        ->assertSet('documentNotes', '');
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->set('receiptPhoto', $photo)
+        ->call('recordReceipt')
+        ->assertHasErrors();
+
+    expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(0);
+    $this->assertDatabaseMissing('procurement_receipts', [
+        'procurement_request_id' => $this->procurement->id,
+    ]);
+});
+
+test('cannot record receipt with file after verification confirmed', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
+    ]);
+    $this->procurement->update(['verified_at' => now(), 'verified_by' => $this->school->id, 'status' => ProcurementRequest::STATUS_RECEIVED]);
+
+    actingAs($this->school);
+
+    Storage::fake();
+
+    $photo = UploadedFile::fake()->image('photo.jpg', 800, 600)->size(100);
+
+    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
+        ->set('receiptRows.' . $this->procurement->items->first()->id . '.quantity', 3)
+        ->set('receiptPhoto', $photo)
+        ->call('recordReceipt');
+
+    expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(0);
+    $this->assertDatabaseMissing('procurement_receipts', [
+        'procurement_request_id' => $this->procurement->id,
+    ]);
 });
 
 // ─── Delete File Tests ────────────────────────────────────────
@@ -341,28 +523,25 @@ test('cannot confirm verification when already verified', function () {
 
 // ─── File Upload After Verification Tests ─────────────────────
 
-test('cannot upload photo after verification confirmed', function () {
-    $this->procurement->update([
-        'verified_at' => now(),
-        'verified_by' => $this->school->id,
+test('cannot record receipt with document after verification confirmed', function () {
+    $item = ProcurementRequestItem::factory()->create([
+        'procurement_request_id' => $this->procurement->id,
+        'item_name' => 'Kertas HVS',
+        'quantity' => 5,
+    ]);
+    $delivery = $this->procurement->deliveries()->create([
+        'delivered_at' => now()->toDateString(),
+        'recorded_by' => $this->admin->id,
+    ]);
+    $delivery->items()->create([
+        'procurement_request_item_id' => $item->id,
+        'quantity' => 5,
     ]);
 
-    actingAs($this->school);
-
-    $photo = UploadedFile::fake()->image('photo.jpg', 800, 600)->size(100);
-
-    Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->set('photoFiles', [$photo])
-        ->call('uploadPhoto');
-
-    // No new file should be created
-    expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(0);
-});
-
-test('cannot upload document after verification confirmed', function () {
     $this->procurement->update([
         'verified_at' => now(),
         'verified_by' => $this->school->id,
+        'status' => ProcurementRequest::STATUS_RECEIVED,
     ]);
 
     actingAs($this->school);
@@ -370,10 +549,11 @@ test('cannot upload document after verification confirmed', function () {
     $doc = UploadedFile::fake()->create('bast.pdf', 500, 'application/pdf');
 
     Livewire::test(VerificationPanel::class, ['procurementRequest' => $this->procurement])
-        ->set('documentFiles', [$doc])
-        ->call('uploadDocument');
+        ->set('receiptRows.' . $item->id . '.quantity', 3)
+        ->set('receiptDocument', $doc)
+        ->call('recordReceipt');
 
-    // No new file should be created
+    // No new file should be created and no receipt recorded
     expect(ProcurementVerificationFile::where('procurement_request_id', $this->procurement->id)->count())->toBe(0);
 });
 

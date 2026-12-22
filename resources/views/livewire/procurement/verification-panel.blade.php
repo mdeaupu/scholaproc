@@ -4,7 +4,10 @@
     $isVerified = $procurementRequest->verified_at !== null;
     $totalFiles = $photos->count() + $documents->count();
     $hasSignedDoc = $procurementRequest->hasVerificationEvidence();
-    $getFileUrl = fn($path) => asset('storage/' . $path);
+    $getFileUrl = fn($file) => route('procurement.verification-files.show', [
+        'procurementRequest' => $procurementRequest->id,
+        'verificationFile' => $file->id,
+    ]);
 
     $cardClass = 'bg-white shadow-sm rounded-lg border border-gray-200';
 
@@ -242,7 +245,19 @@
                             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <x-mary-input label="Tanggal Penerimaan" type="date" wire:model="receiptDate"
                                     required />
-                                <x-mary-file label="Bukti Penerimaan" wire:model="receiptProof" />
+                                <x-mary-file label="Foto Bukti (Opsional)" wire:model="receiptPhoto"
+                                    wire:key="receiptPhoto-{{ $uploadKey }}" accept="image/jpeg,image/png"
+                                    hint="JPG/JPEG/PNG, maks. 5MB" />
+                            </div>
+
+                            <div class="mt-3">
+                                <x-mary-file label="Dokumen Bertanda Tangan / BAST (Opsional)"
+                                    wire:model="receiptDocument" wire:key="receiptDocument-{{ $uploadKey }}"
+                                    accept="application/pdf,image/jpeg,image/png" hint="PDF/JPG/JPEG/PNG, maks. 10MB" />
+                            </div>
+
+                            <div class="mt-3 text-xs text-gray-500">
+                                Disarankan melampirkan foto jika terdapat barang rusak atau kurang.
                             </div>
 
                             <div class="mt-5 space-y-4">
@@ -271,6 +286,7 @@
 
                             <div class="mt-5 flex justify-start">
                                 <x-mary-button label="Simpan Penerimaan" icon="o-paper-airplane" type="submit"
+                                    wire:loading.attr="disabled" wire:target="recordReceipt,receiptPhoto,receiptDocument"
                                     spinner="recordReceipt" class="btn-primary text-white" />
                             </div>
                         </x-mary-form>
@@ -283,71 +299,6 @@
                             atau dalam sengketa.
                         </p>
                     </div>
-                @endif
-
-                @if (!$isVerified)
-                    <div class="{{ $cardClass }} p-5">
-                        <h4 class="mb-1 text-sm font-bold text-black">Foto Bukti Penerimaan</h4>
-                        <p class="mb-4 text-xs text-gray-500">Unggah foto kondisi barang saat diterima (JPG/PNG, maks
-                            5MB).</p>
-                        <form wire:submit="uploadPhoto" class="space-y-3">
-                            <div x-data="{ isDragging: false }" x-on:dragover.prevent="isDragging = true"
-                                x-on:dragleave="isDragging = false" x-on:drop.prevent="isDragging = false"
-                                :class="isDragging ? 'border-[#0046FF] bg-[#0046FF]/5' :
-                                    'border-gray-300 bg-gray-50 hover:border-[#0046FF]/50'"
-                                class="relative rounded-xl border-2 border-dashed p-6 text-center transition-colors">
-                                <input type="file" multiple accept="image/jpeg,image/png" wire:model="photoFiles"
-                                    class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
-                                <x-mary-icon name="o-photo" class="mx-auto mb-2 h-10 w-10 text-gray-400" />
-                                <p class="text-sm text-gray-500">Seret & lepas atau <span
-                                        class="font-medium text-[#0046FF]">klik untuk memilih</span></p>
-                            </div>
-                            <x-mary-input label="Catatan Foto (Opsional)" wire:model="photoNotes" />
-                            <div class="flex justify-end">
-                                <x-mary-button label="Unggah Foto" icon="o-cloud-arrow-up" type="submit"
-                                    spinner="uploadPhoto" class="btn-primary btn-sm text-white"
-                                    @disabled="empty($photoFiles)" />
-                            </div>
-                        </form>
-                    </div>
-
-                    {{-- C7: Gate BAST upload until all received and no open issues --}}
-                    @if ($canUploadBast)
-                        <div class="{{ $cardClass }} p-5">
-                            <h4 class="mb-1 text-sm font-bold text-black">Dokumen Bertanda Tangan (BAST)</h4>
-                            <p class="mb-4 text-xs text-gray-500">Unggah scan BAST yang telah ditandatangani
-                                (PDF/JPG/PNG, maks 10MB).</p>
-                            <form wire:submit="uploadDocument" class="space-y-3">
-                                <div x-data="{ isDragging: false }" x-on:dragover.prevent="isDragging = true"
-                                    x-on:dragleave="isDragging = false" x-on:drop.prevent="isDragging = false"
-                                    :class="isDragging ? 'border-[#FF8040] bg-[#FF8040]/5' :
-                                        'border-gray-300 bg-gray-50 hover:border-[#FF8040]/50'"
-                                    class="relative rounded-xl border-2 border-dashed p-6 text-center transition-colors">
-                                    <input type="file" multiple accept="application/pdf,image/jpeg,image/png"
-                                        wire:model="documentFiles"
-                                        class="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
-                                    <x-mary-icon name="o-document-text" class="mx-auto mb-2 h-10 w-10 text-gray-400" />
-                                    <p class="text-sm text-gray-500">Seret & lepas atau <span
-                                            class="font-medium text-[#FF8040]">klik untuk memilih</span></p>
-                                </div>
-                                <x-mary-input label="Catatan Dokumen (Opsional)" wire:model="documentNotes" />
-                                <div class="flex justify-end">
-                                    <x-mary-button label="Unggah Dokumen" icon="o-cloud-arrow-up" type="submit"
-                                        spinner="uploadDocument"
-                                        class="btn-sm border-none bg-[#FF8040] text-white hover:bg-[#FF8040]/90"
-                                        @disabled="empty($documentFiles)" />
-                                </div>
-                            </form>
-                        </div>
-                    @else
-                        <div class="{{ $cardClass }} p-5">
-                            <h4 class="mb-1 text-sm font-bold text-black">Dokumen Bertanda Tangan (BAST)</h4>
-                            <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">
-                                Unggah BAST hanya tersedia setelah seluruh barang diterima lengkap
-                                dan tidak ada kendala penerimaan terbuka yang belum diselesaikan.
-                            </p>
-                        </div>
-                    @endif
                 @endif
             </div>
         @endif
@@ -385,9 +336,9 @@
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         @foreach ($photos as $photo)
                             <div class="group relative overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-                                <a href="{{ $getFileUrl($photo->file_path) }}" target="_blank"
+                                <a href="{{ $getFileUrl($photo) }}" target="_blank"
                                     class="block aspect-square">
-                                    <img src="{{ $getFileUrl($photo->file_path) }}" alt="Foto barang"
+                                    <img src="{{ $getFileUrl($photo) }}" alt="Foto barang"
                                         class="h-full w-full object-cover transition-opacity hover:opacity-90" />
                                 </a>
                                 @if ($isSchool && !$isVerified)
@@ -411,7 +362,7 @@
                             <div class="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
                                 <x-mary-icon name="o-document" class="h-5 w-5 text-[#FF8040]" />
                                 <div class="min-w-0 flex-1">
-                                    <a href="{{ $getFileUrl($doc->file_path) }}" target="_blank"
+                                    <a href="{{ $getFileUrl($doc) }}" target="_blank"
                                         class="block truncate text-sm font-medium text-black underline hover:text-[#0046FF]">
                                         {{ basename($doc->file_path) }}
                                     </a>
